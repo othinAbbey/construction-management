@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FPS, H, W, drawFrame, duration, renderVideo } from "../../lib/socialVideo";
+import { FPS, H, W, drawFrame, duration, renderVideo, slidesOf } from "../../lib/socialVideo";
 import { MUSIC_STYLES, decodeParts, mixAdvert, renderMusic } from "../../lib/socialMusic";
 import { api } from "../../lib/pm";
 
@@ -24,6 +24,11 @@ export function tenderToNotice(t, sourceName) {
   };
 }
 
+/** The major requirements a contractor checks first. Fill in only what the notice states: empty rows are left off the video. */
+const REQ_FIELDS = [["bid_security", "Bid security", "e.g. Required, UGX 5,000,000"], ["site_visit", "Site visit", "e.g. Mandatory, 12 Mar 2026, 10:00 at the site"],
+  ["experience", "Experience", "e.g. 5 years, 3 similar projects"], ["financial", "Financial capacity", "e.g. Turnover of UGX 2bn in the last 3 years"],
+  ["personnel", "Professional qualifications", "e.g. Registered civil engineer; ERB class A licence"], ["submission", "Submission", "e.g. Hard copy, delivered to the registry"]];
+
 /** Notice fields -> the editable advert (what the video shows). */
 export function noticeToAdvert(n, caption) {
   const consult = isConsultancy(n.notice_type);
@@ -43,6 +48,7 @@ export function noticeToAdvert(n, caption) {
     headline: (n.title || "").slice(0, 90),
     source: [n.reference ? `Ref. ${n.reference}` : null, n.source].filter(Boolean).join(" · "),
     facts,
+    reqs: REQ_FIELDS.map(([k, label]) => [label, n[`req_${k}`] || "", n[`req_${k}_mandatory`] || ""]),
     more: n.website ? `Full notice: ${n.website}` : "Find it on buildsuite360.org",
     intro: consult ? "New consultancy opportunity in Uganda" : "New tender for Ugandan contractors",
     chip: consult ? "Consultancy" : "Tender",
@@ -73,7 +79,7 @@ export function voiceLines(a, notice) {
 
 const toPost = (a, timing) => ({ timing,
   day: kampalaToday(), intro: a.intro, chip: a.chip,
-  items: [{ kind: "tender", ref: "advert", label: a.label, headline: a.headline || " ", source_name: a.source, facts: a.facts.filter(([k, v]) => k && v), more: a.more }],
+  items: [{ kind: "tender", ref: "advert", label: a.label, headline: a.headline || " ", source_name: a.source, facts: a.facts.filter(([k, v]) => k && v), reqs: a.reqs.filter(([, v]) => v.trim()), more: a.more }],
 });
 
 /** Plays the video on a canvas exactly as the file will look, with its music if `audio` is given (sound off until asked). */
@@ -137,6 +143,87 @@ export const audioMessage = (ext, note) => (ext !== "mp4" ? "This browser can't 
   : note === "no-audio" ? "Saved without music: this browser can't add sound to MP4s. Use Chrome or Edge on Windows or Mac."
   : "The MP4 is in your downloads.");
 
+/** Default voice lines for a multi-slide daily post: an opening, one line per slide, a closing. */
+export function postVoiceLines(post) {
+  const items = post?.items || [];
+  const tenders = items.every((s) => s.kind === "tender");
+  return [
+    items.length === 1 ? (tenders ? "Contractors, here's a new tender for you!" : "Here's a new opportunity for you!") : tenders ? "Contractors, here are today's new tenders for you!" : "Here are today's new tenders and subcontracts for Ugandan contractors!",
+    ...items.map((s, i) => {
+      const what = (s.headline || "").replace(/\.$/, "");
+      const lead = s.who && s.kind === "tender" && !what.toLowerCase().startsWith(s.who.toLowerCase().replace(/^the /, "").slice(0, 12)) ? `${s.who} invites bids for ${what.charAt(0).toLowerCase() + what.slice(1)}.` : `${what}.`;
+      return `${items.length > 1 ? `${["First", "Second", "Third", "Fourth", "Fifth"][i] || `Number ${i + 1}`}: ` : ""}${lead}${s.closes ? ` Closes on the ${spokenDate(s.closes)}.` : ""}`;
+    }),
+    `Find ${items.length > 1 ? "these" : "this"} and more tenders every day on buildsuite360.org. Always check the official notice before you bid.`,
+  ];
+}
+
+/**
+ * The voice for any post: the lines (editable), the recordings made from them and the timing they need.
+ * Phase 1: call this; build the post with `timing`; make the music from that post. Phase 2: useMixedVoice.
+ * `defaults` is [opening, ...one line per slide, closing].
+ */
+export function useVoiceState(defaults) {
+  const [info, setInfo] = useState(null), [on, setOn] = useState(false), [lines, setLines] = useState(null);
+  const [voices, setVoices] = useState(null), [voicedLines, setVoicedLines] = useState(null), [voicing, setVoicing] = useState(false);
+  const [msg, setMsg] = useState(""), [err, setErr] = useState("");
+  useEffect(() => { api("/api/social/voice").then((v) => { setInfo(v); setOn(!!v.configured); }).catch(() => setInfo({ configured: false })); }, []);
+  const shown = lines && lines.length === defaults.length ? lines : defaults;
+  const use = on && !!voices && voices.some(Boolean);
+  const d = (i) => voices?.[i]?.duration || 0;
+  const n = defaults.length - 2;                // slides = lines between the opening and the closing
+  const timing = use ? { intro: 0.3 + d(0) + 0.6, slide: Math.max(0, ...Array.from({ length: n }, (_, i) => 0.6 + d(i + 1) + 0.9)), outro: 0.3 + d(n + 1) + 1.1 } : undefined;
+  async function make() {
+    setErr(""); setMsg(""); setVoicing(true);
+    try {
+      const r = await api("/api/social/voice", { method: "POST", body: { lines: shown }, timeout: 120000 });
+      setVoices(await decodeParts(r.parts)); setVoicedLines(shown); setOn(true); setMsg("Voice ready: press Play and Sound on to hear it.");
+    } catch (e) { setErr(e.message); } finally { setVoicing(false); }
+  }
+  return { info, on, setOn, shown, lines, setLines, voices, use, timing, make, voicing, msg, err, stale: use && JSON.stringify(voicedLines) !== JSON.stringify(shown) };
+}
+
+/** Phase 2: the soundtrack with the voice laid over the music (null when the voice is off). */
+export function useMixedVoice(post, vs, music, musicTrack) {
+  const [mixed, setMixed] = useState(null);
+  const n = slidesOf(post).length;
+  useEffect(() => {
+    let live = true;
+    if (!vs.use) { setMixed(null); return undefined; }
+    const I = Math.max(3.2, vs.timing.intro), S = Math.max(4.6, vs.timing.slide);
+    mixAdvert({ len: duration(post), music: music === "none" ? null : musicTrack, voices: vs.voices, starts: [0.3, ...Array.from({ length: n }, (_, i) => I + i * S + 0.6), I + n * S + 0.3] })
+      .then((b) => live && setMixed(b)).catch(() => live && setMixed(null));
+    return () => { live = false; };
+  }, [vs.use, vs.voices, musicTrack, music, n]); // eslint-disable-line react-hooks/exhaustive-deps
+  return mixed;
+}
+
+/** The voice box under the preview. */
+export function VoicePanel({ vs, busy, slideNames = [], width = 300 }) {
+  const labels = ["Opening", ...slideNames, "Closing"];
+  return (
+    <div className="rounded-lg border p-3 space-y-2" style={{ maxWidth: width }}>
+      <div className="flex items-center justify-between"><span className="text-xs font-semibold text-gray-600">Voice{vs.info?.configured && vs.info.name ? ` (${vs.info.name})` : ""}</span>
+        {vs.info?.configured && <label className="text-xs flex items-center gap-1"><input type="checkbox" checked={vs.on} onChange={(e) => vs.setOn(e.target.checked)} /> On</label>}</div>
+      {vs.info && !vs.info.configured && <p className="text-xs text-gray-500">The voice isn't switched on: set AZURE_SPEECH_KEY and AZURE_SPEECH_REGION on the server.</p>}
+      {vs.err && <p className="text-xs text-red-700">{vs.err}</p>}
+      {vs.msg && !vs.err && <p className="text-xs text-green-800">{vs.msg}</p>}
+      {vs.info?.configured && vs.on && <>
+        {labels.map((label, i) => (
+          <label key={i} className="block text-[11px] font-semibold text-gray-500">{label}
+            <textarea rows={i === 0 || i === labels.length - 1 ? 2 : 3} maxLength={400} value={vs.shown[i] ?? ""} onChange={(e) => vs.setLines(vs.shown.map((l, j) => (j === i ? e.target.value : l)))} className="mt-0.5 w-full rounded-md border px-2 py-1 text-xs font-normal text-gray-900" />
+          </label>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={vs.make} disabled={vs.voicing || busy} className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{vs.voicing ? "Making the voice..." : vs.voices ? "Make the voice again" : "Make voice"}</button>
+          {vs.lines && <button type="button" onClick={() => vs.setLines(null)} className="text-xs text-blue-700 hover:underline">Write the lines again</button>}
+        </div>
+        {vs.stale && <p className="text-xs text-amber-800">You changed the lines or slides: make the voice again so it says them.</p>}
+      </>}
+    </div>
+  );
+}
+
 const Input = ({ label, value, onChange, max = 120, area }) => (
   <label className="block text-xs font-semibold text-gray-600">{label}
     {area ? <textarea value={value} maxLength={max} rows={3} onChange={(e) => onChange(e.target.value)} className="mt-1 w-full rounded-md border px-2.5 py-1.5 text-sm font-normal text-gray-900" />
@@ -149,38 +236,17 @@ export default function AdvertMaker({ notice, caption, onClose }) {
   const [a, setA] = useState(() => noticeToAdvert(notice, caption));
   const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0), [msg, setMsg] = useState(""), [err, setErr] = useState("");
   const [music, setMusic] = useState("upbeat");
-  // the voice: lines (editable), whether it's on, the decoded recordings and the lines they were made from
-  const [voiceOn, setVoiceOn] = useState(false), [voiceInfo, setVoiceInfo] = useState(null);
-  const [lines, setLines] = useState(null), [voices, setVoices] = useState(null), [voicedLines, setVoicedLines] = useState(null), [voicing, setVoicing] = useState(false);
-  useEffect(() => { api("/api/social/voice").then((v) => { setVoiceInfo(v); setVoiceOn(!!v.configured); }).catch(() => setVoiceInfo({ configured: false })); }, []);
   const set = (k) => (v) => setA((x) => ({ ...x, [k]: v }));
   const setFact = (i, j) => (v) => setA((x) => ({ ...x, facts: x.facts.map((f, k) => (k === i ? (j ? [f[0], v] : [v, f[1]]) : f)) }));
-  const shownLines = lines || voiceLines(a, notice);
-  const useVoice = voiceOn && voices && voices.some(Boolean);
-  const d = (i) => voices?.[i]?.duration || 0;
-  const timing = useVoice ? { intro: 0.3 + d(0) + 0.6, slide: 0.6 + d(1) + 0.9, outro: 0.3 + d(2) + 1.1 } : undefined;
-  const post = toPost(a, timing);
+  const setReq = (i, j) => (v) => setA((x) => ({ ...x, reqs: x.reqs.map((r, k) => (k === i ? r.map((c, p) => (p === j ? v : c)) : r)) }));
+  // the voice says what each slide shows: the opening, the notice card, the requirements slide (if any), the closing
+  const spoken = voiceLines(a, notice), reqSaid = a.reqs.filter(([, v]) => v.trim()).map(([k, v, m]) => `${k}: ${v.trim().replace(/[.\s]+$/, "")}${m ? `, ${m}` : ""}.`);
+  const vs = useVoiceState([spoken[0], spoken[1], ...(reqSaid.length ? [`Key requirements. ${reqSaid.join(" ")}`] : []), spoken[2]]);
+  const post = toPost(a, vs.timing);
   const musicTrack = useMusic(post, music);
-  const [mixed, setMixed] = useState(null);
-  useEffect(() => {
-    let live = true;
-    if (!useVoice) { setMixed(null); return undefined; }
-    const k = { intro: Math.max(3.2, timing.intro), slide: Math.max(4.6, timing.slide) };
-    mixAdvert({ len: duration(post), music: music === "none" ? null : musicTrack, voices, starts: [0.3, k.intro + 0.6, k.intro + k.slide + 0.3] })
-      .then((b) => live && setMixed(b)).catch(() => live && setMixed(null));
-    return () => { live = false; };
-  }, [useVoice, voices, musicTrack, music]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mixed = useMixedVoice(post, vs, music, musicTrack);
+  const useVoice = vs.use;
   const audio = useVoice ? mixed : musicTrack;
-  const stale = useVoice && JSON.stringify(voicedLines) !== JSON.stringify(shownLines);
-
-  async function makeVoice() {
-    setErr(""); setMsg(""); setVoicing(true);
-    try {
-      const r = await api("/api/social/voice", { method: "POST", body: { lines: shownLines }, timeout: 90000 });
-      setVoices(await decodeParts(r.parts)); setVoicedLines(shownLines); setVoiceOn(true);
-      setMsg("Voice ready: press Play and Sound on to hear it.");
-    } catch (e) { setErr(e.message); } finally { setVoicing(false); }
-  }
   const closed = a.closes && daysLeft(a.closes) < 0;
   const name = (a.headline || "advert").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
 
@@ -212,23 +278,7 @@ export default function AdvertMaker({ notice, caption, onClose }) {
         <div className="grid gap-6 md:grid-cols-[300px_1fr]">
           <div className="space-y-3"><Preview post={post} audio={audio} /><MusicPicker value={music} onChange={setMusic} />
             <p className="text-xs text-gray-500">Original music made for these adverts: free to post. You can still swap it for a TikTok sound when you post.</p>
-            <div className="rounded-lg border p-3 space-y-2" style={{ maxWidth: 300 }}>
-              <div className="flex items-center justify-between"><span className="text-xs font-semibold text-gray-600">Voice{voiceInfo?.configured ? ` (${voiceInfo.name})` : ""}</span>
-                {voiceInfo?.configured && <label className="text-xs flex items-center gap-1"><input type="checkbox" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} /> On</label>}</div>
-              {voiceInfo && !voiceInfo.configured && <p className="text-xs text-gray-500">The voice isn't switched on: set AZURE_SPEECH_KEY and AZURE_SPEECH_REGION on the server.</p>}
-              {voiceInfo?.configured && voiceOn && <>
-                {["Opening", "The notice", "Closing"].map((label, i) => (
-                  <label key={label} className="block text-[11px] font-semibold text-gray-500">{label}
-                    <textarea rows={i === 1 ? 4 : 2} maxLength={400} value={shownLines[i]} onChange={(e) => setLines(shownLines.map((l, j) => (j === i ? e.target.value : l)))} className="mt-0.5 w-full rounded-md border px-2 py-1 text-xs font-normal text-gray-900" />
-                  </label>
-                ))}
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={makeVoice} disabled={voicing || busy} className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{voicing ? "Making the voice..." : voices ? "Make the voice again" : "Make voice"}</button>
-                  {lines && <button type="button" onClick={() => setLines(null)} className="text-xs text-blue-700 hover:underline">Write the lines again</button>}
-                </div>
-                {stale && <p className="text-xs text-amber-800">You changed the lines: make the voice again so it says them.</p>}
-              </>}
-            </div></div>
+            <VoicePanel vs={vs} busy={busy} slideNames={reqSaid.length ? ["The notice", "Requirements"] : ["The notice"]} /></div>
           <div className="space-y-3 min-w-0">
             <div className="grid gap-3 sm:grid-cols-2">
               <Input label="Opening line" value={a.intro} onChange={set("intro")} max={60} />
@@ -247,6 +297,19 @@ export default function AdvertMaker({ notice, caption, onClose }) {
                 </div>
               ))}
               {a.facts.length < 4 && <button type="button" onClick={() => setA((x) => ({ ...x, facts: [...x.facts, ["", ""]] }))} className="text-xs text-blue-700 hover:underline">Add a fact</button>}
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-gray-600">Major requirements: quick preview (a second slide in the video)</div>
+              <p className="text-xs text-gray-500">Fill in only what the notice states, including the bid security amount. Leave a row empty to keep it off the video.</p>
+              {a.reqs.map(([label, v, m], i) => (
+                <div key={label} className="grid grid-cols-[150px_1fr_110px] gap-2 items-center">
+                  <span className="text-xs font-semibold text-gray-600">{label}</span>
+                  <input value={v} maxLength={110} placeholder={REQ_FIELDS[i][2]} onChange={(e) => setReq(i, 1)(e.target.value)} className="rounded-md border px-2 py-1.5 text-sm" aria-label={label} />
+                  <select value={m} onChange={(e) => setReq(i, 2)(e.target.value)} className="rounded-md border px-1.5 py-1.5 text-xs" aria-label={`${label}: mandatory or optional`}>
+                    <option value="">Not marked</option><option value="mandatory">Mandatory</option><option value="optional">Optional</option>
+                  </select>
+                </div>
+              ))}
             </div>
             <Input label="Bottom line" value={a.more} onChange={set("more")} max={60} />
             <Input label="Caption" value={a.caption} onChange={set("caption")} max={600} area />

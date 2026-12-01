@@ -4,7 +4,7 @@ import EditDialog from "../../components/pm/EditDialog";
 import { Btn, Card, Empty, Field, Form, Panel, Select, Shell } from "../../components/pm/ui";
 import { AiPill, BidPanel, ProgressCell, StageSteps, TaskDetail } from "../../components/pm/TaskProgress";
 import { addDays } from "../../lib/dates";
-import { api, can, getUser, money, useApi } from "../../lib/pm";
+import { api, can, getUser, money, sendFile, useApi } from "../../lib/pm";
 import AdvertMaker, { tenderToNotice } from "../../components/pm/AdvertMaker";
 
 const COUNTRIES = ["Uganda", "Kenya", "Tanzania", "Rwanda", "South Sudan", "Democratic Republic of Congo", "Ethiopia", "Burundi"];
@@ -72,6 +72,53 @@ function QuickAdd({ site, onClose, onSaved }) {
           .then((row) => { setErr(""); setDone(`Added "${row.title}" to the pipeline. You can add another, or close this window.`); onSaved(); })
           .catch((e) => { setDone(""); setErr(e.message); })} />
       </div>
+    </div>
+  );
+}
+
+/** A tender that isn't listed anywhere above: type its details and/or upload its notice or bid documents (PDF, Word, text). It goes into the Pipeline and the AI reads the files. */
+function UploadTender({ onClose, onSaved }) {
+  const [v, setV] = useState({ title: "", buyer: "", country: "Uganda", deadline: "", url: "", notes: "" });
+  const [files, setFiles] = useState([]);
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(""), [done, setDone] = useState("");
+  const set = (k) => (x) => setV((s) => ({ ...s, [k]: x }));
+  async function submit(e) {
+    e.preventDefault(); setBusy(true); setErr(""); setDone("");
+    let row = null;
+    try {
+      const body = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ""));
+      row = await api("/api/tenders", { method: "POST", body: { ...body, source: "manual", status: "interested" } });
+      for (const f of files) await sendFile(`/api/tenders/${row.id}/documents?name=${encodeURIComponent(f.name)}`, f);
+      onSaved(); setDone(`Added "${row.title}" to your Pipeline${files.length ? `; the AI is reading ${files.length === 1 ? "the file" : "the files"}. Open Bid in the Pipeline to see the checklist` : ""}. You can add another, or close this window.`);
+      setV({ title: "", buyer: "", country: "Uganda", deadline: "", url: "", notes: "" }); setFiles([]);
+    } catch (x) {
+      if (row) { onSaved(); setDone(""); setErr(`The tender was added to your Pipeline, but a file could not be uploaded (${x.message}). Open Bid on it to upload again.`); }
+      else setErr(x.message);
+    } finally { setBusy(false); }
+  }
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <form onClick={(e) => e.stopPropagation()} onSubmit={submit} className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-2xl max-h-[92vh] overflow-y-auto space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div><h2 className="text-lg font-bold">Add a tender that isn't listed</h2>
+            <p className="text-sm text-gray-500">Type what you know and attach the notice or bid documents. It goes into your Pipeline, and the AI reads any files you attach.</p></div>
+          <button type="button" onClick={onClose} className="text-gray-500 hover:text-black text-xl leading-none" aria-label="Close">&times;</button>
+        </div>
+        {err && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{err}</div>}
+        {done && <div className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg p-3">{done}</div>}
+        <Field label="Tender title" required value={v.title} onChange={set("title")} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Client / buyer" value={v.buyer} onChange={set("buyer")} />
+          <Select label="Country" value={v.country} blank={null} onChange={set("country")} options={COUNTRIES.map((c) => ({ v: c, l: c }))} />
+          <Field label="Submission deadline" type="date" value={v.deadline} onChange={set("deadline")} />
+          <Field label="Link to the notice (if any)" value={v.url} onChange={set("url")} />
+        </div>
+        <Field label="Notes" value={v.notes} onChange={set("notes")} />
+        <label className="block text-sm font-medium text-gray-700">Notice or bid documents (optional)
+          <input type="file" multiple accept=".pdf,.doc,.docx,.txt,application/pdf" onChange={(e) => setFiles([...e.target.files])} className="mt-1 block w-full text-sm" />
+        </label>
+        <div className="flex justify-end gap-2"><Btn kind="secondary" type="button" onClick={onClose}>Close</Btn><Btn disabled={busy || !v.title.trim()}>{busy ? "Adding..." : "Add to pipeline"}</Btn></div>
+      </form>
     </div>
   );
 }
@@ -144,12 +191,17 @@ function Search({ canWrite, onSaved }) {
   }, [sources.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const sourceName = (id) => sources.data?.find((s) => s.id === id)?.name || SITE_NAME[id] || id;
   // Buildsuite360's own team can turn any notice into a social media advert in one click
-  const [owner, setOwner] = useState(false), [advert, setAdvert] = useState(null);
+  const [owner, setOwner] = useState(false), [advert, setAdvert] = useState(null), [uploading, setUploading] = useState(false);
   useEffect(() => { setOwner(!!getUser()?.platform_team); }, []);
 
   return (
     <div className="space-y-4">
       {advert && <AdvertMaker notice={advert} onClose={() => setAdvert(null)} />}
+      {uploading && <UploadTender onClose={() => setUploading(false)} onSaved={onSaved} />}
+      {canWrite && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-yellow-400 bg-yellow-50/50 p-3 text-sm">
+        <span className="text-gray-700">Found a tender that isn't listed here?</span>
+        <Btn type="button" onClick={() => setUploading(true)}>Upload a tender</Btn>
+      </div>}
       {(err || sources.error) && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{err || sources.error}</div>}
       <Panel>
         <form onSubmit={(e) => { e.preventDefault(); run(1); }} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Btn, Empty, Shell, Table } from "../../components/pm/ui";
 import { api, sendFile, useApi, when } from "../../lib/pm";
-import AdvertMaker, { MusicPicker, Preview, audioMessage, useMusic } from "../../components/pm/AdvertMaker";
-import { renderMusic } from "../../lib/socialMusic";
+import AdvertMaker, { MusicPicker, Preview, VoicePanel, audioMessage, postVoiceLines, useMixedVoice, useMusic, useVoiceState } from "../../components/pm/AdvertMaker";
+import { decodeParts, mixAdvert, renderMusic } from "../../lib/socialMusic";
 import { duration, renderVideo } from "../../lib/socialVideo";
 
 const STATUS = { draft: ["Draft", "bg-gray-100 text-gray-700"], approved: ["Approved", "bg-blue-100 text-blue-800"], posted: ["Posted", "bg-green-100 text-green-800"], skipped: ["Skipped", "bg-yellow-100 text-yellow-800"] };
@@ -35,7 +35,19 @@ function SlideRow({ s, i, n, editable, onChange, onMove, onRemove }) {
   );
 }
 
-const BLANK = { notice_type: "Tender", method: null, title: "", buyer: "", reference: null, place: null, summary: null, fee: null, funded_by: null, how_to_apply: null, closes_date: null, closes_time: null, website: null };
+/** Phone photos are often 5-12 MB; the reader takes up to 5 MB. Shrink a picture to 2000 px on its long side as a JPEG; PDFs and small files go as they are. */
+async function shrinkPhoto(file) {
+  if (!file.type.startsWith("image/") || (file.size < 1.5 * 1048576 && /jpe?g|png|webp/.test(file.type))) return file;
+  try {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.88));
+    return blob && blob.size < file.size ? blob : file;
+  } catch { return file; }       // a format this browser can't open (e.g. HEIC on Chrome): send it and let the server say
+}
+
+const BLANK ={ notice_type: "Tender", method: null, title: "", buyer: "", reference: null, place: null, summary: null, fee: null, funded_by: null, how_to_apply: null, closes_date: null, closes_time: null, website: null };
 
 /** One-click adverts: from a photo or screenshot of a notice (the AI reads it), or filled in by hand. */
 function MakeAdvert() {
@@ -44,7 +56,7 @@ function MakeAdvert() {
     if (!file) return;
     setErr(""); setFound(null); setBusy(true);
     try {
-      const r = await sendFile("/api/social/read-notice", file);
+      const r = await sendFile("/api/social/read-notice", await shrinkPhoto(file), { explain: true });
       if (r.notices.length === 1) setOpen({ notice: r.notices[0], caption: r.caption }); else setFound(r);
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
@@ -55,7 +67,7 @@ function MakeAdvert() {
       <div className="flex flex-wrap items-center gap-2">
         <label className={`rounded-lg bg-yellow-500 px-4 py-2 text-sm font-semibold text-black cursor-pointer ${busy ? "opacity-60 pointer-events-none" : ""}`}>
           {busy ? "Reading the notice..." : "Upload a notice photo"}
-          <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e) => { read(e.target.files?.[0]); e.target.value = ""; }} />
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="hidden" onChange={(e) => { read(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
         <button onClick={() => setOpen({ notice: BLANK })} className="rounded-lg border px-4 py-2 text-sm font-semibold">Fill in by hand</button>
       </div>
@@ -83,7 +95,11 @@ export default function SocialPosts() {
   const dirty = post && edit && (JSON.stringify(edit.items.map((s) => [s.ref, s.headline])) !== JSON.stringify(post.items.map((s) => [s.ref, s.headline])) || edit.caption !== post.caption || edit.hashtags !== post.hashtags);
   const view = post && edit ? { ...post, items: edit.items } : post;
   const [music, setMusic] = useState("upbeat");
-  const audio = useMusic(view || { items: [] }, music);
+  const vs = useVoiceState(postVoiceLines(view));
+  const timed = view ? (vs.timing ? { ...view, timing: vs.timing } : view) : { items: [] };
+  const musicTrack = useMusic(timed, music);
+  const mixed = useMixedVoice(timed, vs, music, musicTrack);
+  const audio = vs.use ? mixed : musicTrack;
   const editable = post && (post.status === "draft" || post.status === "approved");
   const spare = post && edit ? [...post.items, ...post.spare].filter((s) => !edit.items.some((i) => i.ref === s.ref)) : [];
 
@@ -99,11 +115,36 @@ export default function SocialPosts() {
   async function download() {
     setErr(""); setBusy("video"); setProgress(0);
     try {
-      const { blob, ext, audioNote } = await renderVideo(view, { onProgress: setProgress, audio: music === "none" ? null : audio || await renderMusic(duration(view), music) });
+      if (vs.use && !mixed) throw new Error("the voice is still being mixed; try again in a moment");
+      const { blob, ext, audioNote } = await renderVideo(timed, { onProgress: setProgress, audio: vs.use ? mixed : music === "none" ? null : audio || await renderMusic(duration(timed), music) });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `buildsuite360-tenders-${post.day}.${ext}`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       setMsg(audioMessage(ext, audioNote));
     } catch (e) { setErr(`The video could not be made here (${e.message}). Try Chrome or Edge on a computer.`); } finally { setBusy(""); }
+  }
+  /** One video per slide: each tender gets its own opening, card and closing, and its own voice if the voice is on. */
+  async function downloadEach() {
+    setErr(""); setMsg(""); setBusy("each"); setProgress(0);
+    const n = view.items.length;
+    try {
+      for (let i = 0; i < n; i++) {
+        const item = view.items[i], solo = { ...view, items: [item] };
+        let post = solo, track = null;
+        if (vs.use) {
+          const r = await api("/api/social/voice", { method: "POST", body: { lines: postVoiceLines(solo) }, timeout: 120000 });
+          const voices = await decodeParts(r.parts), d = (k) => voices[k]?.duration || 0;
+          post = { ...solo, timing: { intro: 0.3 + d(0) + 0.6, slide: 0.6 + d(1) + 0.9, outro: 0.3 + d(2) + 1.1 } };
+          const I = Math.max(3.2, post.timing.intro), S = Math.max(4.6, post.timing.slide);
+          track = await mixAdvert({ len: duration(post), music: music === "none" ? null : await renderMusic(duration(post), music), voices, starts: [0.3, I + 0.6, I + S + 0.3] });
+        } else if (music !== "none") track = await renderMusic(duration(post), music);
+        const { blob, ext, audioNote } = await renderVideo(post, { onProgress: (p) => setProgress((i + p) / n), audio: track });
+        const a = document.createElement("a"), slug = (item.headline || "tender").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+        a.href = URL.createObjectURL(blob); a.download = `buildsuite360-${post.day}-${i + 1}-${slug}.${ext}`; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        if (i === n - 1) setMsg(`${n} video${n === 1 ? "" : "s"} saved, one per tender. ${audioMessage(ext, audioNote)}`);
+        await new Promise((r) => setTimeout(r, 600));
+      }
+    } catch (e) { setErr(`The videos could not be made here (${e.message}). Try Chrome or Edge on a computer.`); } finally { setBusy(""); }
   }
   async function copyCaption() {
     try { await navigator.clipboard.writeText(`${edit.caption}\n\n${edit.hashtags}`.trim()); setMsg("Caption and hashtags copied."); } catch { setErr("Copy didn't work in this browser: select the caption and copy it."); }
@@ -129,12 +170,14 @@ export default function SocialPosts() {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
-            <div className="space-y-3"><Preview post={view} audio={audio} width={340} /><div style={{ maxWidth: 340 }}><MusicPicker value={music} onChange={setMusic} /></div></div>
+            <div className="space-y-3"><Preview post={timed} audio={audio} width={340} /><div style={{ maxWidth: 340 }}><MusicPicker value={music} onChange={setMusic} /></div>
+              <VoicePanel vs={vs} busy={!!busy} width={340} slideNames={(edit?.items || []).map((s, i) => `Slide ${i + 1}: ${s.headline}`.slice(0, 50))} /></div>
 
             <div className="space-y-4 min-w-0">
               <div className="flex flex-wrap gap-2">
                 {post.status === "draft" && <Btn disabled={!!busy || dirty} onClick={() => act("approve", null, "Approved. Download the video and post it.")} title={dirty ? "Save your changes first" : ""}>Approve</Btn>}
                 {(post.status === "approved" || post.status === "posted") && <Btn disabled={!!busy || dirty} onClick={download}>{busy === "video" ? `Making the video... ${Math.round(progress * 100)}%` : "Download MP4"}</Btn>}
+                {(post.status === "approved" || post.status === "posted") && edit?.items.length > 1 && <Btn kind="secondary" disabled={!!busy || dirty} onClick={downloadEach}>{busy === "each" ? `Making the videos... ${Math.round(progress * 100)}%` : `Download one video per tender (${edit.items.length})`}</Btn>}
                 {editable && <Btn kind="secondary" disabled={!!busy} onClick={copyCaption}>Copy caption</Btn>}
                 {dirty && <Btn disabled={!!busy} onClick={save}>{busy === "save" ? "Saving..." : post.status === "approved" ? "Save (back to draft)" : "Save changes"}</Btn>}
                 {post.status === "draft" && <Btn kind="secondary" disabled={!!busy} onClick={() => confirm("Make a new draft for this day? Your changes to this one are lost.") && make(true)}>{busy === "make" ? "Making..." : "Make a new draft"}</Btn>}
