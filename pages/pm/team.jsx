@@ -2,6 +2,75 @@ import { useEffect, useState } from "react";
 import { Shell, Btn, Del, Field, Form, Panel, Select, Table } from "../../components/pm/ui";
 import { api, can, getUser, setUser, startSession, useApi, when } from "../../lib/pm";
 
+/** Verify your email, add and verify a phone number, and choose what the subcontracts marketplace emails you about. */
+function AccountVerification({ me, onChange }) {
+  const [emailCode, setEmailCode] = useState("");
+  const [phone, setPhone] = useState(me.phone || "");
+  const [phoneCode, setPhoneCode] = useState("");
+  const [err, setErr] = useState(""), [ok, setOk] = useState("");
+  const [busy, setBusy] = useState("");
+  const apply = (u) => { const merged = { ...getUser(), ...u }; setUser(merged); onChange(merged); };
+  const run = (label, fn, msg) => { setErr(""); setOk(""); setBusy(label); fn().then((u) => { if (u?.id) apply(u); if (msg) setOk(msg); }).catch((e) => setErr(e.message)).finally(() => setBusy("")); };
+
+  return (
+    <Panel title="My account">
+      {err && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded p-2 mb-3">{err}</div>}
+      {ok && <div className="text-sm text-green-800 bg-green-50 border border-green-200 rounded p-2 mb-3">{ok}</div>}
+      <div className="grid gap-6 sm:grid-cols-2">
+        <div className="space-y-2">
+          <div className="text-sm font-semibold text-gray-700">Email</div>
+          {me.email_verified ? (
+            <div className="text-sm text-green-700">{me.email} is verified. ✓</div>
+          ) : (
+            <>
+              <div className="text-sm text-gray-600">We sent a code to {me.email} when you signed up (or last asked).</div>
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label="Code" value={emailCode} onChange={setEmailCode} maxLength={6} />
+                <Btn disabled={!!busy || emailCode.length < 4} onClick={() => run("ev", () => api("/api/me/email/verify", { method: "POST", body: { code: emailCode } }), "Email verified.")}>{busy === "ev" ? "Checking..." : "Verify"}</Btn>
+                <Btn kind="secondary" disabled={!!busy} onClick={() => run("er", () => api("/api/me/email/resend", { method: "POST" }), "A new code was sent.")}>{busy === "er" ? "Sending..." : "Resend code"}</Btn>
+              </div>
+            </>
+          )}
+        </div>
+        <div className="space-y-2">
+          <div className="text-sm font-semibold text-gray-700">Phone (for text verification)</div>
+          {me.phone && me.phone_verified ? (
+            <div className="text-sm text-green-700">{me.phone} is verified. ✓</div>
+          ) : me.phone ? (
+            <>
+              <div className="text-sm text-gray-600">We texted a code to {me.phone}.</div>
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label="Code" value={phoneCode} onChange={setPhoneCode} maxLength={6} />
+                <Btn disabled={!!busy || phoneCode.length < 4} onClick={() => run("pv", () => api("/api/me/phone/verify", { method: "POST", body: { code: phoneCode } }), "Phone number verified.")}>{busy === "pv" ? "Checking..." : "Verify"}</Btn>
+                <Btn kind="secondary" disabled={!!busy} onClick={() => run("pr", () => api("/api/me/phone/resend", { method: "POST" }), "A new code was sent.")}>{busy === "pr" ? "Sending..." : "Resend code"}</Btn>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label="Phone number, with country code" value={phone} onChange={setPhone} placeholder="+256700000000" />
+              <Btn disabled={!!busy || phone.trim().length < 8} onClick={() => run("ps", () => api("/api/me/phone", { method: "POST", body: { phone } }), "A code was texted to that number.")}>{busy === "ps" ? "Sending..." : "Add & text code"}</Btn>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="mt-5 pt-4 border-t space-y-2">
+        <div className="text-sm font-semibold text-gray-700">Email me about the subcontracts marketplace</div>
+        <label className="flex items-center gap-2 text-sm text-gray-700">
+          <input type="checkbox" checked={me.notify_subcontracts} disabled={!!busy}
+            onChange={(e) => run("ns", () => api("/api/me/notifications", { method: "PATCH", body: { notify_subcontracts: e.target.checked, notify_subcontractors: me.notify_subcontractors } }))} />
+          A new subcontract is posted (work another company is offering)
+        </label>
+        <label className="flex items-center gap-2 text-sm text-gray-700">
+          <input type="checkbox" checked={me.notify_subcontractors} disabled={!!busy}
+            onChange={(e) => run("ns", () => api("/api/me/notifications", { method: "PATCH", body: { notify_subcontracts: me.notify_subcontracts, notify_subcontractors: e.target.checked } }))} />
+          A new subcontractor is posted (a company now available to take on work)
+        </label>
+        <p className="text-xs text-gray-500">Only sent to a verified email, and never for your own company&apos;s listings.</p>
+      </div>
+    </Panel>
+  );
+}
+
 export default function Team() {
   const [me, setMe] = useState(null);
   useEffect(() => { setMe(getUser()); api("/api/me").then((u) => { setUser(u); setMe(u); }).catch(() => {}); }, []);
@@ -33,6 +102,8 @@ export default function Team() {
           <Btn>Change password</Btn>
         </form>
       </Panel>
+
+      {me && <AccountVerification me={me} onChange={setMe} />}
 
       {admin && (
         <>

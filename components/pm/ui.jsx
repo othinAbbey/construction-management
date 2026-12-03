@@ -59,7 +59,7 @@ export function Shell({ title, children, error, actions }) {
         )}
         <nav className={`${menu ? "grid" : "hidden"} mt-3 grid-cols-2 gap-x-2 gap-y-3 md:mt-0 md:flex md:flex-col`}>
           {NAV.map(([group, items]) => {
-            const shown = items.filter(([, , need, only]) => (only !== "platform" || user?.platform_team) && (!need || can(user, need) || user?.role === "admin"));   // the Administrator sees every page; "platform" pages are for Buildsuite360's own staff
+            const shown = items.filter(([, , need, only]) => (only !== "platform" || user?.platform_team) && (!need || can(user, need)));   // rights come from the server (an Administrator's list holds every right except the Buildsuite360-team-only ones); "platform" pages are for Buildsuite360's own staff
             if (!shown.length) return null;
             return (
               <div key={group} className="col-span-2 md:block">
@@ -82,10 +82,16 @@ export function Shell({ title, children, error, actions }) {
           <h1 className="text-xl md:text-2xl font-bold text-gray-900">{title}</h1>
           <div className="flex gap-2 print:hidden">{actions}</div>
         </div>
+        {user && !user.email_verified && pathname !== "/pm/team" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3">
+            <span>Please verify your email ({user.email}) so you don&apos;t miss anything important.</span>
+            <Link href="/pm/team" className="font-semibold underline whitespace-nowrap">Verify now</Link>
+          </div>
+        )}
         {error && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{error}</div>}
         {children}
       </section>
-      {(can(user, "assistant:use") || user?.role === "admin") && pathname !== "/pm/chat" && <Assistant user={user} />}
+      {can(user, "assistant:use") && pathname !== "/pm/chat" && <Assistant user={user} />}
     </div>
   );
 }

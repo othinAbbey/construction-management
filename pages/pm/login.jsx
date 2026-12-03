@@ -6,7 +6,7 @@ import { api, startSession } from "../../lib/pm";
 export default function Login() {
   const [signup, setSignup] = useState(false);
   const isNew = signup;
-  const [f, setF] = useState({ name: "", organization_name: "", email: "", password: "" });
+  const [f, setF] = useState({ name: "", organization_name: "", email: "", password: "", notify_subcontracts: true, notify_subcontractors: true });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -34,6 +34,13 @@ export default function Login() {
         {isNew && <label className="block text-sm">Company name<input className={cls} required minLength={2} maxLength={120} value={f.organization_name} onChange={(e) => setF({ ...f, organization_name: e.target.value })} /></label>}
         <label className="block text-sm">Email<input className={cls} type="email" required autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
         <PasswordField label="Password" required minLength={isNew ? 8 : 1} autoComplete={isNew ? "new-password" : "current-password"} value={f.password} onChange={(v) => setF({ ...f, password: v })} generate={isNew} />
+        {isNew && (
+          <div className="space-y-1.5 text-sm text-gray-700">
+            <div className="text-xs font-semibold text-gray-500">We&apos;ll email you to verify your address. Also email me when:</div>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={f.notify_subcontracts} onChange={(e) => setF({ ...f, notify_subcontracts: e.target.checked })} /> a new subcontract is posted</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={f.notify_subcontractors} onChange={(e) => setF({ ...f, notify_subcontractors: e.target.checked })} /> a new subcontractor is available</label>
+          </div>
+        )}
         <button disabled={busy} className="w-full bg-yellow-500 hover:bg-yellow-400 disabled:opacity-50 text-black font-semibold rounded-md py-2.5">{busy ? "Please wait..." : isNew ? "Create account" : "Sign in"}</button>
         {!isNew && <div className="text-sm text-center"><Link href="/pm/reset" className="text-gray-600 hover:text-black underline">Forgot your password?</Link></div>}
         {<div className="text-sm text-center text-gray-600">{signup ? "Already have an account?" : "New here?"} <button type="button" onClick={() => { setSignup(!signup); setErr(""); }} className="underline font-medium">{signup ? "Sign in" : "Create an account"}</button></div>}

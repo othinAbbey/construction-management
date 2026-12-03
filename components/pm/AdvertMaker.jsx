@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FPS, H, W, drawFrame, duration, renderVideo, slidesOf } from "../../lib/socialVideo";
+import { FPS, H, W, drawFrame, duration, renderVideo, slidesOf, starts } from "../../lib/socialVideo";
 import { MUSIC_STYLES, decodeParts, mixAdvert, renderMusic } from "../../lib/socialMusic";
 import { api } from "../../lib/pm";
 
@@ -88,6 +88,12 @@ export function Preview({ post, audio, width = 300 }) {
   const tRef = useRef(0), actx = useRef(null);
   const len = duration(post);
   tRef.current = t;
+  // Back / Next jump to the start of the previous / next part (opening, each slide, closing); the picture then waits there
+  const jump = (dir) => {
+    const at = starts(post), eps = 0.05;
+    const to = dir > 0 ? at.find((x) => x > t + eps) : [...at].reverse().find((x) => x < t - 0.5);
+    setPlaying(false); setT(to ?? (dir > 0 ? at[at.length - 1] : 0)); setEpoch((e) => e + 1);
+  };
   useEffect(() => { const c = ref.current; if (c) drawFrame(c.getContext("2d"), post, Math.min(t, len)); }, [post, t, len]);
   useEffect(() => {
     if (!playing) return;
@@ -109,7 +115,9 @@ export function Preview({ post, audio, width = 300 }) {
     <div className="space-y-2">
       <canvas ref={ref} width={W} height={H} className="w-full aspect-[9/16] rounded-xl border shadow-sm bg-[#F4F1EA]" style={{ maxWidth: width }} />
       <div className="flex items-center gap-2" style={{ maxWidth: width }}>
+        <button type="button" onClick={() => jump(-1)} className="rounded-md border px-2 py-1 text-sm bg-white" aria-label="Previous slide" title="Previous slide">&larr;</button>
         <button type="button" onClick={() => setPlaying((p) => !p)} className="rounded-md border px-3 py-1 text-sm bg-white">{playing ? "Pause" : "Play"}</button>
+        <button type="button" onClick={() => jump(1)} className="rounded-md border px-2 py-1 text-sm bg-white" aria-label="Next slide" title="Next slide">&rarr;</button>
         {audio && <button type="button" onClick={() => setSound((x) => !x)} className="rounded-md border px-3 py-1 text-sm bg-white" aria-pressed={sound}>{sound ? "Sound off" : "Sound on"}</button>}
         <input type="range" min="0" max={len} step={1 / FPS} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} className="flex-1" aria-label="Position in the video" />
       </div>
