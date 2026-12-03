@@ -1,4 +1,5 @@
 import ResourcePage from "../../components/pm/ResourcePage";
+import ReceiptReader from "../../components/pm/ReceiptReader";
 import { Bar } from "../../components/pm/ui";
 import { money } from "../../lib/pm";
 
@@ -28,5 +29,5 @@ const BudgetBars = ({ d, projectId }) => d.projects.filter((p) => !projectId || 
 
 export default function Budget() {
   return <ResourcePage resource="costs" title="Budget & Costs" addLabel="Record cost" searchKeys={["item", "supplier", "category"]} fields={costFields} columns={costColumns}
-    header={({ d, projectId }) => <div className="space-y-3"><BudgetBars d={d} projectId={projectId} /></div>} />;
+    header={({ d, projectId, addLocal }) => <div className="space-y-3"><ReceiptReader projects={d.projects} projectId={projectId} onSaved={(row) => addLocal("costs", row)} /><BudgetBars d={d} projectId={projectId} /></div>} />;
 }

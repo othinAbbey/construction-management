@@ -322,13 +322,16 @@ function AssignDialog({ tender, onClose, onDone }) {
   );
 }
 
-function Pipeline({ canWrite, canAssign, refreshKey, bump }) {
+function Pipeline({ canWrite, canAssign, refreshKey, bump, openBidId }) {
   const { data, error, reload } = useApi("/api/tenders", [refreshKey]);
   const tasks = useApi("/api/tender_tasks", [refreshKey]);
   const [editing, setEditing] = useState(null);
   const [assigning, setAssigning] = useState(null);
   const [bidOf, setBidOf] = useState(null);
   const [open, setOpen] = useState(false);
+  const [linked, setLinked] = useState(false);
+  // a link from the assistant's pop-up (?bid=...) opens that bid's checklist straight away
+  useEffect(() => { if (openBidId && !linked && data) { const row = data.find((t) => t.id === openBidId); if (row) setBidOf(row); setLinked(true); } }, [openBidId, linked, data]);
   const [err, setErr] = useState("");
   const refresh = () => { reload(); tasks.reload(); bump(); };
   const run = (p) => p.then(() => { setErr(""); refresh(); }).catch((e) => setErr(e.message));
@@ -402,8 +405,10 @@ function Mine({ canAssign }) {
 
 export default function Tenders() {
   const [tab, setTab] = useState("search");
+  const [bidId, setBidId] = useState("");
   const [n, setN] = useState(0);
   const [rights, setRights] = useState({ write: false, assign: false });       // read after load: rights are kept in the browser
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get("bid"); if (id) { setBidId(id); setTab("pipeline"); } }, []);
   useEffect(() => { const u = getUser(); setRights({ write: can(u, "tenders:write"), assign: can(u, "tenders:assign") }); }, []);
   return (
     <Shell title="Tenders">
@@ -411,7 +416,7 @@ export default function Tenders() {
         {[["search", "Find tenders"], ["pipeline", "Pipeline"], ["mine", "My assignments"]].map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`px-4 py-2 text-sm font-medium -mb-px border-b-2 ${tab === k ? "border-yellow-500 text-black" : "border-transparent text-gray-500 hover:text-black"}`}>{l}</button>)}
       </div>
       {tab === "search" && <Search canWrite={rights.write} onSaved={() => setN(n + 1)} />}
-      {tab === "pipeline" && <Pipeline canWrite={rights.write} canAssign={rights.assign} refreshKey={n} bump={() => setN((x) => x + 1)} />}
+      {tab === "pipeline" && <Pipeline canWrite={rights.write} canAssign={rights.assign} refreshKey={n} bump={() => setN((x) => x + 1)} openBidId={bidId} />}
       {tab === "mine" && <Mine canAssign={rights.assign} />}
     </Shell>
   );

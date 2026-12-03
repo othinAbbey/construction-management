@@ -1,6 +1,6 @@
 import Head from "next/head";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, can, getToken, getUser } from "../../lib/pm";
+import { api, can, getToken, getUser, sendFile } from "../../lib/pm";
 import { newId, queueAdd, queueAll, queuePatch, queueRemove, shrinkPhoto, syncQueue } from "../../lib/siteQueue";
 
 /**
@@ -37,7 +37,8 @@ export default function Site() {
   const [caption, setCaption] = useState("");
   const [cost, setCost] = useState({ item: "", amount: "", category: "Materials", supplier: "", date: today() });
   const [receipt, setReceipt] = useState(null);
-  const receiptInput = useRef(null);
+  const receiptInput = useRef(null), readInput = useRef(null);
+  const [reading, setReading] = useState(false), [ai, setAi] = useState(null);      // ai: { filled: [fields the AI filled in], warnings: [...] }
 
   const refresh = useCallback(async () => { try { setQueue(await queueAll()); } catch { /* no storage in this browser: the page says so below */ } }, []);
   const sync = useCallback(async (quiet = false) => {
@@ -95,6 +96,22 @@ export default function Site() {
       setIssue({ title: "", severity: "medium", detail: "" }); await saved("Issue");
     } catch (x) { fail(x); } finally { setBusy(false); }
   }
+  /** Photograph a receipt: the AI fills the form in (needs a connection); the person checks every field before saving. */
+  async function readReceipt(file) {
+    if (!file) return;
+    if (!online) { setMsg({ kind: "warn", text: "Reading a receipt needs a connection. You can fill the expense in by hand and attach the photo." }); return; }
+    setReading(true); setAi(null); setMsg(null);
+    try {
+      const small = await shrinkPhoto(file), photo = new File([small], file.name || "receipt.jpg", { type: small.type || file.type });
+      const r = await sendFile(`/api/site/receipts${project ? `?project=${project}` : ""}`, photo, { explain: true });
+      const x = r.receipt;
+      setCost((c) => ({ ...c, item: x.item || c.item, amount: x.amount ?? c.amount, category: x.category || c.category, supplier: x.supplier || c.supplier, date: x.date || c.date }));
+      setReceipt(photo);
+      setAi({ filled: ["item", "amount", "category", "supplier", "date"].filter((k) => ({ item: x.item, amount: x.amount, category: x.category, supplier: x.supplier, date: x.date })[k]), warnings: r.warnings });
+    } catch (e) { setMsg({ kind: "err", text: e.message }); } finally { setReading(false); if (readInput.current) readInput.current.value = ""; }
+  }
+  const edited = (k) => setAi((a) => (a ? { ...a, filled: a.filled.filter((f) => f !== k) } : a));      // a field the person changes is theirs now
+  const aiField = (k) => (ai?.filled.includes(k) ? "ring-2 ring-amber-300 border-amber-400" : "");
   async function saveCost(e) {
     e.preventDefault(); if (!need()) return;
     const amount = Number(cost.amount);
@@ -107,7 +124,7 @@ export default function Site() {
         const blob = await shrinkPhoto(receipt);
         await queueAdd({ id: newId("photo"), kind: "photo", project, category: "Invoices", name: `receipt-${today()}-${Date.now().toString(36)}.${blob.type === "image/jpeg" ? "jpg" : (receipt.name.split(".").pop() || "jpg").toLowerCase()}`, note: `Receipt: ${item} (${amount.toLocaleString()})`, blob });
       }
-      setCost({ ...cost, item: "", amount: "", supplier: "" }); setReceipt(null); if (receiptInput.current) receiptInput.current.value = "";
+      setCost({ ...cost, item: "", amount: "", supplier: "" }); setReceipt(null); setAi(null); if (receiptInput.current) receiptInput.current.value = "";
       await saved(receipt ? "Expense and receipt" : "Expense");
     } catch (x) { fail(x); } finally { setBusy(false); }
   }
@@ -198,13 +215,24 @@ export default function Site() {
 
       {tab === "cost" && (
         <form onSubmit={saveCost} className="space-y-3">
-          <Field label="What was bought or paid for? *"><input className={inputCls} required maxLength={150} value={cost.item} onChange={(e) => setCost({ ...cost, item: e.target.value })} placeholder="e.g. 50 bags of cement" /></Field>
-          <Field label="Amount (UGX) *"><input className={inputCls} required type="number" inputMode="decimal" min="0" step="any" value={cost.amount} onChange={(e) => setCost({ ...cost, amount: e.target.value })} placeholder="e.g. 1750000" /></Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Category"><select className={inputCls} value={cost.category} onChange={(e) => setCost({ ...cost, category: e.target.value })}>{COST_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
-            <Field label="Date"><input className={inputCls} type="date" value={cost.date} onChange={(e) => setCost({ ...cost, date: e.target.value })} /></Field>
+          <input ref={readInput} type="file" accept="image/*" className="hidden" onChange={(e) => readReceipt(e.target.files?.[0])} />
+          <div className="rounded-xl border border-yellow-300 bg-yellow-50 p-3 space-y-2">
+            <button type="button" disabled={reading || busy || !canWrite || !online} onClick={() => readInput.current?.click()} className={bigBtn}>{reading ? "Reading the receipt..." : "Photograph a receipt: fill this in for me"}</button>
+            <p className="text-xs text-gray-600">{online ? "The AI reads the receipt and fills in the boxes. You check them, then save." : "Reading a receipt needs a connection. You can still fill the boxes in by hand and attach the photo below."}</p>
           </div>
-          <Field label="Paid to (supplier or worker)"><input className={inputCls} maxLength={120} value={cost.supplier} onChange={(e) => setCost({ ...cost, supplier: e.target.value })} /></Field>
+          {ai && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
+              <div className="font-semibold">Filled in from the receipt. Check each yellow box before you save.</div>
+              {ai.warnings.map((w) => <div key={w} className="text-xs">• {w}</div>)}
+            </div>
+          )}
+          <Field label="What was bought or paid for? *"><input className={`${inputCls} ${aiField("item")}`} required maxLength={150} value={cost.item} onChange={(e) => { setCost({ ...cost, item: e.target.value }); edited("item"); }} placeholder="e.g. 50 bags of cement" /></Field>
+          <Field label="Amount (UGX) *"><input className={`${inputCls} ${aiField("amount")}`} required type="number" inputMode="decimal" min="0" step="any" value={cost.amount} onChange={(e) => { setCost({ ...cost, amount: e.target.value }); edited("amount"); }} placeholder="e.g. 1750000" /></Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Category"><select className={`${inputCls} ${aiField("category")}`} value={cost.category} onChange={(e) => { setCost({ ...cost, category: e.target.value }); edited("category"); }}>{COST_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <Field label="Date"><input className={`${inputCls} ${aiField("date")}`} type="date" value={cost.date} onChange={(e) => { setCost({ ...cost, date: e.target.value }); edited("date"); }} /></Field>
+          </div>
+          <Field label="Paid to (supplier or worker)"><input className={`${inputCls} ${aiField("supplier")}`} maxLength={120} value={cost.supplier} onChange={(e) => { setCost({ ...cost, supplier: e.target.value }); edited("supplier"); }} /></Field>
           <input ref={receiptInput} type="file" accept="image/*" className="hidden" onChange={(e) => setReceipt(e.target.files?.[0] || null)} />
           <div className="flex items-center gap-3">
             <button type="button" onClick={() => receiptInput.current?.click()} className="flex-1 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-semibold">{receipt ? "Change receipt photo" : "Add a photo of the receipt"}</button>

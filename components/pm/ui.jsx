@@ -9,7 +9,7 @@ import { api, can, getToken, getUser, setUser as setUserStore } from "../../lib/
 
 /** [href, label, permission needed (optional), "platform" for Buildsuite360-staff-only pages]. The server decides who has which permission; see /api/me. */
 const NAV = [
-  ["Overview", [["/pm", "Dashboard"], ["/pm/chat", "Site Chat", "chat:use"], ["/pm/summary", "Project Summary", "projects:read"]]],
+  ["Overview", [["/pm", "Dashboard"], ["/pm/chat", "Site Chat", "chat:use"], ["/pm/summary", "Project Summary", "projects:read"], ["/pm/reminders", "Reminders"]]],
   ["Projects", [["/pm/projects", "Projects", "projects:read"], ["/pm/tasks", "Tasks", "projects:read"], ["/pm/schedule", "Schedule", "projects:read"],
     ["/pm/budget", "Budget & Costs", "projects:read"], ["/pm/logs", "Site Logs", "projects:read"], ["/pm/issues", "Issues & RFIs", "projects:read"],
     ["/pm/forms", "Site Forms", "projects:read"], ["/pm/files", "Documents", "files:read"], ["/pm/site", "Site Updates (phone)", "projects:read"], ["/pm/report", "Progress Report", "projects:read"]]],

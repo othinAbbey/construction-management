@@ -15,7 +15,7 @@ import { can, usePM } from "../../lib/pm";
  *   embedded      render without the page frame
  */
 export default function ResourcePage({ resource, title, columns, fields, searchKeys = [], header, fixedProject, embedded = false, addLabel = "Add", filterByProject = true, empty }) {
-  const { d, add, upd, del, nameOf, error, user } = usePM();
+  const { d, add, addLocal, upd, del, nameOf, error, user } = usePM();
   const canWrite = can(user, "projects:write");
   const [pid, setPid] = useState("");
   const [open, setOpen] = useState(false);
@@ -29,7 +29,7 @@ export default function ResourcePage({ resource, title, columns, fields, searchK
   const content = (
     <div className="space-y-4">
       {embedded && error && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{error}</div>}
-      {header && header({ d, rows, projectId })}
+      {header && header({ d, rows, projectId, addLocal })}
       <div className="flex flex-wrap items-end gap-3 print:hidden">
         {filterByProject && !fixedProject && resource !== "projects" && d.projects.length > 0 && (
           <div className="w-60"><Select label="Project" value={pid} blank="All projects" onChange={setPid} options={d.projects.map((p) => ({ v: p.id, l: p.name }))} /></div>

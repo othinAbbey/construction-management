@@ -137,9 +137,9 @@ function BidDocuments({ bid, busy, setBusy, onChange, setErr }) {
     <section className={`space-y-2 rounded-xl border p-4 ${bid.ai.status === "needs_documents" ? "border-amber-300 bg-amber-50/50" : ""}`}>
       <h3 className="font-semibold">Bid documents</h3>
       <p className="text-sm text-gray-600">If the documents had to be bought, collected from the buyer, or came by email, upload them here (PDF, Word or text). The AI reads them and adds what they ask for to the checklist.</p>
-      {bid.documents.length > 0 && (
+      {bid.documents.filter((d) => d.purpose !== "draft").length > 0 && (
         <ul className="divide-y rounded-lg border bg-white">
-          {bid.documents.map((d) => (
+          {bid.documents.filter((d) => d.purpose !== "draft").map((d) => (
             <li key={d.id} className="flex items-center gap-2 p-2.5 text-sm">
               <button className="flex-1 min-w-0 truncate text-left text-blue-700 hover:underline" onClick={() => downloadFile(d, `/api/tender_documents/${d.id}/download`).catch((e) => setErr(e.message))}>{d.name}</button>
               <span className="text-xs text-gray-500 whitespace-nowrap">{size(d.size)} · {d.uploaded_by_name || d.uploaded_by_email || ""}</span>
@@ -159,6 +159,13 @@ function BidDocuments({ bid, busy, setBusy, onChange, setErr }) {
     </section>
   );
 }
+
+const kampalaDate = (iso) => new Date(Date.parse(iso) + 3 * 3600000).toISOString().slice(0, 10);
+/** "Fri 5 Dec, end of day" or "Fri 5 Dec, 10:30" for a requirement's due time (Kampala time). */
+const dueText = (iso) => {
+  const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString().slice(11, 16);
+  return `${new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Kampala", weekday: "short", day: "numeric", month: "short" })}, ${t === "17:00" ? "end of day" : t}`;
+};
 
 /** The requirements checklist of a tender, grouped by kind. */
 function Checklist({ bid, onChange, setErr }) {
@@ -187,11 +194,13 @@ function Checklist({ bid, onChange, setErr }) {
                     {r.source === "assistant" && <span className="text-blue-700">found by the AI{r.found_in ? ` in ${r.found_in}` : ""}</span>}
                     {r.source === "reader" && <span>found in pasted text</span>}
                     {r.note && <span className="text-gray-700">Note: {r.note}</span>}
+                    {r.due_at && r.status === "pending" && <span className={`rounded px-1.5 font-medium ${Date.parse(r.due_at) < Date.now() ? "bg-red-100 text-red-700" : "bg-blue-50 text-blue-800"}`}>{Date.parse(r.due_at) < Date.now() ? "overdue, was due" : "due"} {dueText(r.due_at)}</span>}
                   </div>
                 </div>
                 {bid.can_edit && (
                   <div className="flex flex-col items-end gap-0.5 text-[11px]">
                     <button className="text-blue-700 hover:underline" onClick={() => { const n = prompt("Note for this requirement:", r.note || ""); if (n !== null) setReq(r, { note: n }); }}>Note</button>
+                    {r.status === "pending" && <label className="text-gray-600" title="The assistant asks how it is going when this passes (end of day)">Due <input type="date" disabled={busy} value={r.due_at ? kampalaDate(r.due_at) : ""} onChange={(e) => setReq(r, e.target.value ? { due: e.target.value } : { due_at: null })} className="w-[7.4rem] rounded border border-gray-300 px-1 py-0.5 text-[11px]" /></label>}
                     <button className="text-gray-600 hover:underline" onClick={() => setReq(r, { status: r.status === "na" ? "pending" : "na" })}>{r.status === "na" ? "Applies" : "N/A"}</button>
                     <button className="text-red-600 hover:underline" onClick={() => confirm("Remove this requirement?") && run(api(`/api/tender_requirements/${r.id}`, { method: "DELETE" }))}>Remove</button>
                   </div>
@@ -210,6 +219,130 @@ function Checklist({ bid, onChange, setErr }) {
           <PasteReader tenderId={bid.tender.id} onAdded={onChange} />
         </>
       )}
+    </section>
+  );
+}
+
+const VERDICT = {
+  ready: ["Looks ready to submit", "border-green-300 bg-green-50 text-green-900"],
+  nearly: ["Nearly ready: a few things to look at", "border-amber-300 bg-amber-50 text-amber-900"],
+  not_ready: ["Not ready: fix these first", "border-red-300 bg-red-50 text-red-900"],
+};
+const FINDING = { covered: ["Covered", "bg-green-100 text-green-800"], partly: ["Partly", "bg-amber-100 text-amber-800"], missing: ["Missing", "bg-red-100 text-red-700"],
+  cannot_tell: ["Cannot tell", "bg-gray-100 text-gray-600"], not_checked: ["Not checked", "bg-gray-100 text-gray-600"] };
+const SEVERITY = { high: ["High", "bg-red-100 text-red-700"], medium: ["Medium", "bg-amber-100 text-amber-800"], low: ["Low", "bg-gray-100 text-gray-600"] };
+
+/**
+ * Check your bid before you submit: upload the DRAFT of your bid, and the AI compares it with the requirements, showing where each
+ * is covered (the file and a quote) or what is missing or wrong. It never changes the checklist by itself: "Tick the covered ones" is a
+ * button you press, and it records where each was found. The verdict is worked out by the server, not by the AI.
+ */
+function BidCheck({ bid, onChange, setErr }) {
+  const input = useRef(null);
+  const [check, setCheck] = useState(null), [busy, setBusy] = useState(""), [loaded, setLoaded] = useState(false);
+  const drafts = bid.documents.filter((d) => d.purpose === "draft");
+  const tenderId = bid.tender.id;
+  useEffect(() => { api(`/api/tenders/${tenderId}/check`).then((c) => { setCheck(c.id ? c : null); setLoaded(true); }).catch(() => setLoaded(true)); }, [tenderId, drafts.map((d) => d.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!loaded || (!bid.can_edit && !check)) return null;
+
+  async function upload(files) {
+    setBusy("upload"); setErr("");
+    try { let last; for (const file of files) last = await sendFile(`/api/tenders/${tenderId}/documents?name=${encodeURIComponent(file.name)}&purpose=draft&read=0`, file); if (last) onChange(last); }
+    catch (e) { setErr(e.message); } finally { setBusy(""); if (input.current) input.current.value = ""; }
+  }
+  const remove = async (d) => { if (!confirm(`Remove ${d.name}?`)) return; try { onChange(await api(`/api/tender_documents/${d.id}`, { method: "DELETE" })); } catch (e) { setErr(e.message); } };
+  async function run() {
+    setBusy("check"); setErr("");
+    try { setCheck(await api(`/api/tenders/${tenderId}/check`, { method: "POST", timeout: 200000 })); } catch (e) { setErr(e.message); } finally { setBusy(""); }
+  }
+  async function tick() {
+    setBusy("tick"); setErr("");
+    try { const r = await api(`/api/tenders/${tenderId}/check/tick`, { method: "POST" }); onChange(r.bid); setCheck(await api(`/api/tenders/${tenderId}/check`)); } catch (e) { setErr(e.message); } finally { setBusy(""); }
+  }
+
+  const reqs = check?.requirements || [], covered = reqs.filter((r) => r.status === "covered");
+  const attention = reqs.filter((r) => r.status !== "covered").sort((a, b) => Number(b.mandatory) - Number(a.mandatory));
+  const tickable = covered.filter((r) => r.checklist === "pending");
+  const problems = [...(check?.rules || []), ...(check?.issues || [])].sort((a, b) => ["high", "medium", "low"].indexOf(a.severity) - ["high", "medium", "low"].indexOf(b.severity));
+  return (
+    <section className="space-y-3 rounded-xl border-2 border-yellow-300 bg-yellow-50/30 p-4">
+      <div>
+        <h3 className="font-semibold">Check your bid before you submit</h3>
+        <p className="text-sm text-gray-600">Upload the draft of your bid (PDF, Word or text). The AI compares it with the requirements above, shows where each one is covered, and points out what is missing or wrong. You decide what to fix.</p>
+      </div>
+      {drafts.length > 0 && (
+        <ul className="divide-y rounded-lg border bg-white">
+          {drafts.map((d) => (
+            <li key={d.id} className="flex items-center gap-2 p-2.5 text-sm">
+              <button className="flex-1 min-w-0 truncate text-left text-blue-700 hover:underline" onClick={() => downloadFile(d, `/api/tender_documents/${d.id}/download`).catch((e) => setErr(e.message))}>{d.name}</button>
+              <span className="whitespace-nowrap text-xs text-gray-500">{size(d.size)}</span>
+              {bid.can_edit && <button className="text-xs text-red-600 hover:underline" onClick={() => remove(d)}>Remove</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {bid.can_edit && (
+        <div className="flex flex-wrap items-stretch gap-2">
+          <label className={`flex flex-1 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-white p-3 text-sm text-gray-600 hover:bg-gray-50 ${busy ? "opacity-50" : ""}`} style={{ minWidth: "12rem" }}
+            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!busy && e.dataTransfer.files.length) upload([...e.dataTransfer.files]); }}>
+            <span className="font-semibold text-gray-800">{busy === "upload" ? "Uploading..." : "Upload your draft bid"}</span>
+            <span className="text-xs">Click or drop PDF, Word (.docx) or text files</span>
+            <input ref={input} type="file" multiple accept=".pdf,.docx,.txt" className="hidden" disabled={!!busy} onChange={(e) => e.target.files.length && upload([...e.target.files])} />
+          </label>
+          <Btn type="button" disabled={!!busy || !drafts.length} onClick={run}>{busy === "check" ? "Checking... this can take a minute" : check ? "Check again" : "Check my bid"}</Btn>
+        </div>
+      )}
+
+      {check && (
+        <div className="space-y-3">
+          <div className={`rounded-lg border p-3 text-sm ${VERDICT[check.verdict][1]}`}>
+            <div className="font-bold">{VERDICT[check.verdict][0]}</div>
+            {check.summary && <p className="mt-0.5">{check.summary}</p>}
+            {check.note && <p className="mt-1 text-xs">{check.note}</p>}
+            <p className="mt-1 text-[11px] opacity-80">Checked {when(check.created)} · read {check.documents.join(", ")}{check.ai_used ? "" : " (not read: the AI is off)"}</p>
+          </div>
+          {check.stale && <div className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">Your draft files have changed since this check, so it may be out of date. {bid.can_edit ? "Press Check again." : ""}</div>}
+
+          {problems.length > 0 && (
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Problems found</div>
+              <ul className="mt-1 space-y-1.5">{problems.map((p, i) => (
+                <li key={i} className="flex items-start gap-2 text-sm"><span className={`mt-0.5 shrink-0 rounded px-1.5 text-[10px] font-bold ${SEVERITY[p.severity][1]}`}>{SEVERITY[p.severity][0]}</span><span>{p.text}{p.file && <span className="text-xs text-gray-500"> · {p.file}</span>}</span></li>
+              ))}</ul>
+            </div>
+          )}
+
+          {attention.length > 0 && (
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Needs your attention ({attention.length})</div>
+              <ul className="mt-1 divide-y rounded-lg border bg-white">{attention.map((r) => (
+                <li key={r.id} className="p-2.5 text-sm">
+                  <div className="flex items-start gap-2"><span className={`mt-0.5 shrink-0 rounded px-1.5 text-[10px] font-bold ${FINDING[r.status][1]}`}>{FINDING[r.status][0]}</span><span>{r.text}{r.mandatory && <span className="ml-1 rounded bg-red-50 px-1 text-[10px] font-semibold text-red-700">mandatory</span>}</span></div>
+                  {r.issue && <div className="ml-1 mt-0.5 pl-12 text-xs text-gray-700">{r.issue}</div>}
+                  {r.evidence && <div className="pl-12 text-xs text-gray-500">{r.file}: &ldquo;{r.evidence}&rdquo;</div>}
+                </li>
+              ))}</ul>
+            </div>
+          )}
+
+          {covered.length > 0 && (
+            <details className="rounded-lg border bg-white">
+              <summary className="cursor-pointer p-2.5 text-sm font-medium text-gray-800">Covered in your draft ({covered.length})</summary>
+              <ul className="divide-y border-t">{covered.map((r) => (
+                <li key={r.id} className="p-2.5 text-sm"><div>{r.text}{r.checklist === "done" && <span className="ml-1 text-[11px] text-green-700">(already ticked)</span>}</div><div className="text-xs text-gray-500">{r.file}: &ldquo;{r.evidence}&rdquo;</div></li>
+              ))}</ul>
+            </details>
+          )}
+
+          {bid.can_edit && tickable.length > 0 && !check.stale && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Btn type="button" kind="secondary" disabled={!!busy} onClick={() => confirm(`Tick ${tickable.length} requirement${tickable.length === 1 ? "" : "s"} as ready? Each gets a note saying where it was found in your draft.`) && tick()}>{busy === "tick" ? "Ticking..." : `Tick the ${tickable.length} covered requirement${tickable.length === 1 ? "" : "s"}`}</Btn>
+              <span className="text-xs text-gray-500">Only the ones the check could show in your draft.</span>
+            </div>
+          )}
+        </div>
+      )}
+      <p className="text-[11px] text-gray-400">An AI check can miss things or misread a document. It is a second pair of eyes, not a guarantee: read the buyer&apos;s instructions yourself before you submit.</p>
     </section>
   );
 }
@@ -240,6 +373,7 @@ export function BidSection({ tenderId, onChanged }) {
       <AiFindings bid={bid} busy={busy} onRead={readNow} />
       <BidDocuments bid={bid} busy={busy} setBusy={setBusy} onChange={changed} setErr={setErr} />
       <Checklist bid={bid} onChange={changed} setErr={setErr} />
+      <BidCheck bid={bid} onChange={changed} setErr={setErr} />
     </div>
   );
 }

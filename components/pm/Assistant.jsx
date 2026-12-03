@@ -71,6 +71,51 @@ export function ActionCard({ a, onDone }) {
 }
 
 /**
+ * The bot speaking first: reminders and follow-ups ("How far are we with the bank statement? We were due to have it by end of day")
+ * pop up on whatever page you are on, until you answer. Checked every minute. Answers: ready, ask again tomorrow, got it, or tell the assistant.
+ */
+function Nudges({ nudges, onAnswer, onTell }) {
+  const [busy, setBusy] = useState(""), [err, setErr] = useState({});
+  if (!nudges.length) return null;
+  const answer = async (n, action) => {
+    setBusy(n.id); setErr((e) => ({ ...e, [n.id]: "" }));
+    try { await api(`/api/reminders/${n.id}/respond`, { method: "POST", body: { action } }); onAnswer(n.id); }
+    catch (e) { setErr((x) => ({ ...x, [n.id]: e.message })); } finally { setBusy(""); }
+  };
+  const btn = "rounded-md px-2.5 py-1 text-xs font-semibold disabled:opacity-50";
+  return (
+    <div style={{ position: "fixed", right: 20, bottom: 84, zIndex: 2147483000, display: "flex", flexDirection: "column", gap: 10, width: "min(360px, calc(100vw - 40px))" }} className="print:!hidden" role="status" aria-live="polite">
+      {nudges.slice(0, 3).map((n) => (
+        <div key={n.id} style={{ background: "#fff", border: "2px solid #111827", borderRadius: 14, boxShadow: "0 10px 30px rgba(0,0,0,.28)", padding: 12 }}>
+          <div className="flex items-start gap-2">
+            <div style={{ background: "#facc15", borderRadius: 9999, width: 26, height: 26, flex: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 1 L12.2 7.8 L19 10 L12.2 12.2 L10 19 L7.8 12.2 L1 10 L7.8 7.8 Z" fill="#111827" /></svg>
+            </div>
+            <div className="min-w-0 flex-1 text-sm">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{n.requirement ? "Follow-up" : "Reminder"}{nudges.length > 1 && n === nudges[0] ? ` · ${nudges.length} waiting` : ""}</div>
+              <div className="mt-0.5 text-gray-900">{n.message}</div>
+              {n.tender && <Link href={`/pm/tenders?bid=${n.tender.id}`} className="mt-1 inline-block text-xs font-medium text-blue-700 underline">Open the bid</Link>}
+              {err[n.id] && <div className="mt-1 text-xs text-red-700">{err[n.id]}</div>}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {n.requirement ? <>
+                  <button disabled={busy === n.id} onClick={() => answer(n, "done")} className={`${btn} bg-yellow-400 text-black hover:bg-yellow-300`}>It is ready</button>
+                  <button disabled={busy === n.id} onClick={() => answer(n, "later")} className={`${btn} border border-gray-300 text-gray-700 hover:bg-gray-50`}>Not yet, ask tomorrow</button>
+                  <button disabled={busy === n.id} onClick={() => onTell(n)} className={`${btn} border border-gray-300 text-gray-700 hover:bg-gray-50`}>Tell the assistant</button>
+                </> : <>
+                  <button disabled={busy === n.id} onClick={() => answer(n, "seen")} className={`${btn} bg-yellow-400 text-black hover:bg-yellow-300`}>Got it</button>
+                  <button disabled={busy === n.id} onClick={() => answer(n, "later")} className={`${btn} border border-gray-300 text-gray-700 hover:bg-gray-50`}>Remind me in an hour</button>
+                </>}
+              </div>
+            </div>
+            <button onClick={() => answer(n, "seen")} aria-label="Dismiss" className="text-lg leading-none text-gray-400 hover:text-black">&times;</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
  * The AI project assistant: a button on every page and a chat panel. It answers from the company's data as the
  * signed-in person, and every change it suggests waits for Confirm.
  */
@@ -82,7 +127,25 @@ export default function Assistant({ user }) {
   const [err, setErr] = useState("");
   const [status, setStatus] = useState(null);
   const end = useRef(null);
+  const [nudges, setNudges] = useState([]);
   useEffect(() => { setMsgs(load()); }, []);
+  // the bot speaks first: look for reminders and follow-ups now, every minute, and when the tab comes back into view
+  useEffect(() => {
+    let live = true;
+    const look = () => { if (document.visibilityState === "hidden") return; api("/api/reminders/inbox").then((n) => { if (live) setNudges(n); }).catch(() => {}); };
+    look();
+    const timer = setInterval(look, 60000);
+    document.addEventListener("visibilitychange", look);
+    return () => { live = false; clearInterval(timer); document.removeEventListener("visibilitychange", look); };
+  }, []);
+  // "Tell the assistant": open the chat with the bot's question in view, and the answer started with what it is about
+  async function tell(n) {
+    api(`/api/reminders/${n.id}/respond`, { method: "POST", body: { action: "seen" } }).catch(() => {});
+    setNudges((x) => x.filter((y) => y.id !== n.id));
+    setMsgs((m) => [...m, { role: "assistant", content: n.message }]);
+    setText(`About "${n.requirement?.text || n.title}"${n.tender ? ` (${n.tender.title})` : ""}: `);
+    setOpen(true);
+  }
   useEffect(() => { save(msgs); end.current?.scrollIntoView({ block: "end" }); }, [msgs, open]);
   useEffect(() => { if (open && !status) api("/api/assistant").then(setStatus).catch(() => {}); }, [open, status]);
 
@@ -104,6 +167,7 @@ export default function Assistant({ user }) {
 
   return createPortal(
     <>
+      {!open && <Nudges nudges={nudges} onAnswer={(id) => setNudges((x) => x.filter((y) => y.id !== id))} onTell={tell} />}
       {!open && (
         <button onClick={() => setOpen(true)} aria-label="Open the project assistant" className="print:!hidden"
           style={{ position: "fixed", right: 20, bottom: 20, zIndex: 2147483000, display: "flex", alignItems: "center", gap: 8, padding: "12px 18px", borderRadius: 9999,

@@ -61,6 +61,20 @@ function AccountVerification({ me, onChange }) {
         )}
       </Panel>
 
+      <Panel title="How should reminders reach me?">
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" checked={me.remind_email} disabled={!!busy} onChange={(e) => run("rm", () => api("/api/me/notifications", { method: "PATCH", body: { remind_email: e.target.checked } }))} />
+            Email me (needs a verified email)
+          </label>
+          <label className="flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" checked={me.remind_sms} disabled={!!busy || !(me.phone && me.phone_verified)} onChange={(e) => run("rm", () => api("/api/me/notifications", { method: "PATCH", body: { remind_sms: e.target.checked } }))} />
+            Text me {me.phone && me.phone_verified ? `(${me.phone})` : "(verify your phone number above first)"}
+          </label>
+          <p className="text-xs text-gray-500">Bid-deadline reminders and ones you set under <a className="underline" href="/pm/reminders">Reminders</a>. They always appear there as well.</p>
+        </div>
+      </Panel>
+
       <Panel title="Email me about the subcontracts marketplace">
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm text-gray-700">
