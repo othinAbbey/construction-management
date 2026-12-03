@@ -12,7 +12,7 @@ const NAV = [
   ["Overview", [["/pm", "Dashboard"], ["/pm/chat", "Site Chat", "chat:use"], ["/pm/summary", "Project Summary", "projects:read"]]],
   ["Projects", [["/pm/projects", "Projects", "projects:read"], ["/pm/tasks", "Tasks", "projects:read"], ["/pm/schedule", "Schedule", "projects:read"],
     ["/pm/budget", "Budget & Costs", "projects:read"], ["/pm/logs", "Site Logs", "projects:read"], ["/pm/issues", "Issues & RFIs", "projects:read"],
-    ["/pm/forms", "Site Forms", "projects:read"], ["/pm/files", "Documents", "files:read"]]],
+    ["/pm/forms", "Site Forms", "projects:read"], ["/pm/files", "Documents", "files:read"], ["/pm/site", "Site Updates (phone)", "projects:read"], ["/pm/report", "Progress Report", "projects:read"]]],
   ["Material sourcing", [["/pm/sourcing", "Material Rates", "catalog:read"], ["/pm/suppliers", "Suppliers", "catalog:read"],
     ["/pm/calculator", "Quantity Calculator", "catalog:read"], ["/pm/contribute", "Suggest Additions", "catalog:propose"]]],
   ["Estimating & business", [["/pm/boq", "BOQ Extraction", "boq:use"], ["/pm/tenders", "Tenders", "tenders:read"], ["/pm/company-tasks", "Company Tasks", "tasks:oversee"]]],
@@ -83,7 +83,7 @@ export function Shell({ title, children, error, actions }) {
           <div className="flex gap-2 print:hidden">{actions}</div>
         </div>
         {user && !user.email_verified && pathname !== "/pm/team" && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3 print:hidden">
             <span>Please verify your email ({user.email}) so you don&apos;t miss anything important.</span>
             <Link href="/pm/team" className="font-semibold underline whitespace-nowrap">Verify now</Link>
           </div>

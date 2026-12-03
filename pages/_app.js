@@ -13,9 +13,9 @@ export default function App({ Component, pageProps }) {
         <meta name="description" content="Project management, BOQ extraction and material sourcing for construction companies." />
         <link rel="icon" href="/favicon.ico" />
       </Head>
-      <SiteNav />
+      {!Component.bare && <SiteNav />}
       <main className="flex-1"><Component {...pageProps} /></main>
-      <SiteFooter />
+      {!Component.bare && <SiteFooter />}
     </div>
   );
 }

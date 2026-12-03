@@ -105,7 +105,7 @@ export default function Assistant({ user }) {
   return createPortal(
     <>
       {!open && (
-        <button onClick={() => setOpen(true)} aria-label="Open the project assistant" className="print:hidden"
+        <button onClick={() => setOpen(true)} aria-label="Open the project assistant" className="print:!hidden"
           style={{ position: "fixed", right: 20, bottom: 20, zIndex: 2147483000, display: "flex", alignItems: "center", gap: 8, padding: "12px 18px", borderRadius: 9999,
             background: "#facc15", color: "#111827", border: "2px solid #111827", fontWeight: 700, fontSize: 14, boxShadow: "0 8px 24px rgba(0,0,0,.25)", cursor: "pointer" }}>
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 1 L12.2 7.8 L19 10 L12.2 12.2 L10 19 L7.8 12.2 L1 10 L7.8 7.8 Z" fill="#111827" /></svg>
