@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Shell, Btn, Del, Field, Form, Panel, Select, Table } from "../../components/pm/ui";
 import { api, can, getUser, setUser, startSession, useApi, when } from "../../lib/pm";
+import YourData from "../../components/pm/YourData";
 
 /** Verify your email, add and verify a phone number, and choose what the subcontracts marketplace emails you about. */
 function AccountVerification({ me, onChange }) {
@@ -127,6 +128,7 @@ export default function Team() {
       </Panel>
 
       {me && <AccountVerification me={me} onChange={setMe} />}
+      {me && <YourData me={me} />}
 
       {admin && (
         <>

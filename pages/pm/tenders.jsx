@@ -6,6 +6,7 @@ import { AiPill, BidPanel, ProgressCell, StageSteps, TaskDetail } from "../../co
 import { addDays } from "../../lib/dates";
 import { api, can, getUser, money, sendFile, useApi } from "../../lib/pm";
 import AdvertMaker, { tenderToNotice } from "../../components/pm/AdvertMaker";
+import { safeHref } from "../../lib/safe";
 
 const COUNTRIES = ["Uganda", "Kenya", "Tanzania", "Rwanda", "South Sudan", "Democratic Republic of Congo", "Ethiopia", "Burundi"];
 const KEYWORDS = ["construction", "water", "borehole", "road", "building", "steel", "bridge", "rehabilitation", "supervision", "drainage"];
@@ -134,7 +135,7 @@ function OtherSources({ canWrite, onSaved }) {
       <ul className="mt-3 divide-y">
         {sites.map((x) => (
           <li key={x.id} className="py-2 flex flex-wrap items-center gap-2">
-            <a href={x.url} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{x.name} &#8599;</a>
+            <a href={safeHref(x.url)} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{x.name} &#8599;</a>
             {!x.free && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">paid</span>}
             <span className="text-xs text-gray-500 flex-1 min-w-[12rem]">{x.note}</span>
             {canWrite && <button onClick={() => setAdding(x)} className="text-xs font-semibold text-yellow-700 hover:underline">Add</button>}
@@ -243,7 +244,7 @@ function Search({ canWrite, onSaved }) {
                 {t.description && <div className="text-xs text-gray-500">{t.description}</div>}
               </div>
               <div className="flex gap-2 items-center">
-                {t.url && <a href={t.url} target="_blank" rel="noreferrer" className="rounded-md border px-3 py-1.5 text-sm hover:bg-gray-50">View notice &#8599;</a>}
+                {t.url && <a href={safeHref(t.url)} target="_blank" rel="noreferrer" className="rounded-md border px-3 py-1.5 text-sm hover:bg-gray-50">View notice &#8599;</a>}
                 {owner && <button onClick={() => setAdvert(tenderToNotice(t, sourceName(t.source)))} className="rounded-md border border-yellow-400 bg-yellow-50 px-3 py-1.5 text-sm font-medium hover:bg-yellow-100">Make advert</button>}
                 {t.pipeline_id ? <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_TONE[t.pipeline_status]}`}>In pipeline: {t.pipeline_status}</span>
                   : canWrite && <Btn onClick={() => save(t)}>Save to pipeline</Btn>}
@@ -338,7 +339,7 @@ function Pipeline({ canWrite, canAssign, refreshKey, bump, openBidId }) {
   const byTender = {}; for (const t of tasks.data || []) (byTender[t.tender] ||= []).push(t);
   const fields = TENDER_FIELDS;
   const columns = [
-    { key: "title", label: "Tender", render: (r) => (<><div>{r.url ? <a href={r.url} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{r.title}</a> : <b>{r.title}</b>}</div>
+    { key: "title", label: "Tender", render: (r) => (<><div>{r.url ? <a href={safeHref(r.url)} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{r.title}</a> : <b>{r.title}</b>}</div>
       <button onClick={() => setBidOf(r)} className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-yellow-700 hover:underline">Bid: checklist and documents <AiPill status={r.ai_status} /></button>
       {(byTender[r.id] || []).map((t) => <div key={t.id} className="text-xs text-gray-500">&rarr; {t.assignee_name || t.assignee_email}: {t.title} <span className="rounded bg-gray-100 px-1">{t.status}</span></div>)}</>), csv: (r) => r.title },
     { key: "buyer", label: "Buyer" }, { key: "country", label: "Country" },

@@ -106,6 +106,7 @@ export default function Contact() {
             </div>
           )}
 
+          <p className="text-xs text-gray-500 text-left">We use your name, email and message only to reply to you, and keep them for up to a year. See our <a href="/legal/privacy" className="underline">Privacy Policy</a>.</p>
           <button
             type="submit"
             disabled={sending}

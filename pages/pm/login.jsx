@@ -2,11 +2,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import PasswordField from "../../components/pm/PasswordField";
 import { api, startSession } from "../../lib/pm";
+import { safeNext } from "../../lib/safe";
 
 export default function Login() {
   const [signup, setSignup] = useState(false);
   const isNew = signup;
-  const [f, setF] = useState({ name: "", organization_name: "", email: "", password: "", notify_subcontracts: true, notify_subcontractors: true });
+  const [f, setF] = useState({ name: "", organization_name: "", email: "", password: "", notify_subcontracts: false, notify_subcontractors: false, accept_terms: false, confirm_age: false });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -17,8 +18,9 @@ export default function Login() {
     try {
       const r = await api(isNew ? "/api/auth/register" : "/api/auth/login", { method: "POST", auth: false, body: f });
       startSession(r);
+      if (r.deletion_cancelled) { try { sessionStorage.setItem("bs_flash", "Welcome back. Your account deletion has been cancelled."); } catch { /* fine */ } }
       const next = new URLSearchParams(window.location.search).get("next");
-      window.location.href = next && next.startsWith("/") ? next : "/pm";
+      window.location.href = safeNext(next);
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   }
   const cls = "mt-1 w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400";
@@ -36,9 +38,17 @@ export default function Login() {
         <PasswordField label="Password" required minLength={isNew ? 8 : 1} autoComplete={isNew ? "new-password" : "current-password"} value={f.password} onChange={(v) => setF({ ...f, password: v })} generate={isNew} />
         {isNew && (
           <div className="space-y-1.5 text-sm text-gray-700">
-            <div className="text-xs font-semibold text-gray-500">We&apos;ll email you to verify your address. Also email me when:</div>
+            <div className="text-xs font-semibold text-gray-500">Optional: email me when (you can change this any time). We&apos;ll also email you a code to verify your address.</div>
             <label className="flex items-center gap-2"><input type="checkbox" checked={f.notify_subcontracts} onChange={(e) => setF({ ...f, notify_subcontracts: e.target.checked })} /> a new subcontract is posted</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={f.notify_subcontractors} onChange={(e) => setF({ ...f, notify_subcontractors: e.target.checked })} /> a new subcontractor is available</label>
+          </div>
+        )}
+        {isNew && (
+          <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-800">
+            <label className="flex items-start gap-2"><input type="checkbox" required className="mt-1" checked={f.accept_terms} onChange={(e) => setF({ ...f, accept_terms: e.target.checked })} />
+              <span>I have read and agree to the <Link href="/legal/terms" target="_blank" className="underline">Terms of Service</Link> and the <Link href="/legal/privacy" target="_blank" className="underline">Privacy Policy</Link>.</span></label>
+            <label className="flex items-start gap-2"><input type="checkbox" required className="mt-1" checked={f.confirm_age} onChange={(e) => setF({ ...f, confirm_age: e.target.checked })} /><span>I am 18 or older.</span></label>
+            <p className="text-xs text-gray-500">Free: no card or payment details needed. <Link href="/pricing" target="_blank" className="underline">Plans and subscription terms</Link></p>
           </div>
         )}
         <button disabled={busy} className="w-full bg-yellow-500 hover:bg-yellow-400 disabled:opacity-50 text-black font-semibold rounded-md py-2.5">{busy ? "Please wait..." : isNew ? "Create account" : "Sign in"}</button>

@@ -5,6 +5,7 @@ import PasswordField from "./PasswordField";
 import Head from "next/head";
 import { Logo } from "../Brand";
 import Assistant from "./Assistant";
+import ConsentGate from "./ConsentGate";
 import { api, can, getToken, getUser, setUser as setUserStore } from "../../lib/pm";
 
 /** [href, label, permission needed (optional), "platform" for Buildsuite360-staff-only pages]. The server decides who has which permission; see /api/me. */
@@ -15,7 +16,7 @@ const NAV = [
     ["/pm/forms", "Site Forms", "projects:read"], ["/pm/files", "Documents", "files:read"], ["/pm/site", "Site Updates (phone)", "projects:read"], ["/pm/report", "Progress Report", "projects:read"]]],
   ["Material sourcing", [["/pm/sourcing", "Material Rates", "catalog:read"], ["/pm/suppliers", "Suppliers", "catalog:read"],
     ["/pm/calculator", "Quantity Calculator", "catalog:read"], ["/pm/contribute", "Suggest Additions", "catalog:propose"]]],
-  ["Estimating & business", [["/pm/boq", "BOQ Extraction", "boq:use"], ["/pm/tenders", "Tenders", "tenders:read"], ["/pm/company-tasks", "Company Tasks", "tasks:oversee"]]],
+  ["Estimating & business", [["/pm/boq", "BOQ Extraction", "boq:use"], ["/pm/tenders", "Tenders", "tenders:read"], ["/pm/company-documents", "Company Documents", "tenders:read"], ["/pm/company-tasks", "Company Tasks", "tasks:oversee"]]],
   ["Marketplace (all companies)", [["/pm/subcontracts", "Subcontracts", "market:read"]]],
   ["Buildsuite360 team", [["/pm/social", "Adverts & Social Posts", null, "platform"]]],
   ["Administration", [["/pm/approvals", "Approvals", "proposals:review"], ["/pm/audit", "Audit Trail", "audit:read"], 
@@ -27,6 +28,8 @@ export function Shell({ title, children, error, actions }) {
   const { pathname } = useRouter();
   const [user, setUser] = useState(null);
   const [menu, setMenu] = useState(false);
+  const [flash, setFlash] = useState("");
+  useEffect(() => { try { const m = sessionStorage.getItem("bs_flash"); if (m) { setFlash(m); sessionStorage.removeItem("bs_flash"); } } catch { /* fine */ } }, []);
   useEffect(() => {
     if (!getToken()) { window.location.href = `/pm/login?next=${encodeURIComponent(window.location.pathname)}`; return; }
     setUser(getUser());
@@ -82,6 +85,7 @@ export function Shell({ title, children, error, actions }) {
           <h1 className="text-xl md:text-2xl font-bold text-gray-900">{title}</h1>
           <div className="flex gap-2 print:hidden">{actions}</div>
         </div>
+        {flash && <div className="flex items-start justify-between gap-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900 print:hidden"><span>{flash}</span><button onClick={() => setFlash("")} className="text-green-800 underline">Dismiss</button></div>}
         {user && !user.email_verified && pathname !== "/pm/team" && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3 print:hidden">
             <span>Please verify your email ({user.email}) so you don&apos;t miss anything important.</span>
@@ -91,6 +95,7 @@ export function Shell({ title, children, error, actions }) {
         {error && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{error}</div>}
         {children}
       </section>
+      {user?.legal?.needs_acceptance && <ConsentGate user={user} />}
       {can(user, "assistant:use") && pathname !== "/pm/chat" && <Assistant user={user} />}
     </div>
   );

@@ -2,6 +2,7 @@ import "@/styles/globals.css";
 import Head from "next/head";
 import SiteNav from "../components/SiteNav";
 import SiteFooter from "../components/SiteFooter";
+import CookieNotice from "../components/CookieNotice";
 import { PRODUCT } from "../lib/pm";
 
 export default function App({ Component, pageProps }) {
@@ -16,6 +17,7 @@ export default function App({ Component, pageProps }) {
       {!Component.bare && <SiteNav />}
       <main className="flex-1"><Component {...pageProps} /></main>
       {!Component.bare && <SiteFooter />}
+      <CookieNotice />
     </div>
   );
 }

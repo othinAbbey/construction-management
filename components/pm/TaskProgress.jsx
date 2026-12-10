@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, downloadFile, sendFile, size, when } from "../../lib/pm";
 import { Bar, Btn, Select } from "./ui";
+import { safeHref } from "../../lib/safe";
 
 /** The stages of a bid, in order (the API sends the same list). */
 export const STAGES = [["not_started", "Not started"], ["documents", "Getting the bid documents"], ["site_visit", "Site visit / pre-bid meeting"],
@@ -232,6 +233,63 @@ const FINDING = { covered: ["Covered", "bg-green-100 text-green-800"], partly: [
   cannot_tell: ["Cannot tell", "bg-gray-100 text-gray-600"], not_checked: ["Not checked", "bg-gray-100 text-gray-600"] };
 const SEVERITY = { high: ["High", "bg-red-100 text-red-700"], medium: ["Medium", "bg-amber-100 text-amber-800"], low: ["Low", "bg-gray-100 text-gray-600"] };
 
+
+const READY = {
+  ready: ["Ready: your documents cover what the tender asks for", "border-green-300 bg-green-50 text-green-900"],
+  nearly: ["Nearly ready: some documents to get or renew", "border-amber-300 bg-amber-50 text-amber-900"],
+  not_ready: ["Not ready: a required document is missing or out of date", "border-red-300 bg-red-50 text-red-900"],
+};
+const READY_ITEM = { ready: ["Have it", "bg-green-100 text-green-800"], expired: ["Renew", "bg-red-100 text-red-700"], missing: ["Missing", "bg-red-100 text-red-700"],
+  specific: ["Prepare for this tender", "bg-blue-100 text-blue-800"], unknown: ["Check by hand", "bg-gray-100 text-gray-600"], na: ["Not applicable", "bg-gray-100 text-gray-600"] };
+
+/**
+ * How ready is the company? The tender's requirements against the documents kept under Company Documents. Standing documents (registration,
+ * licence, tax clearance...) are matched to the library; things made for one tender (bid security, form of bid...) are listed as "prepare".
+ * The score and verdict are worked out by the server; expired documents do not count.
+ */
+function Readiness({ bid, setErr }) {
+  const tenderId = bid.tender.id;
+  const [r, setR] = useState(null), [busy, setBusy] = useState(false), [loaded, setLoaded] = useState(false);
+  useEffect(() => { api(`/api/tenders/${tenderId}/readiness`).then((x) => { setR(x.id ? x : null); setLoaded(true); }).catch(() => setLoaded(true)); }, [tenderId]);
+  if (!loaded || (!bid.can_edit && !r) || !bid.checklist.length) return null;
+  async function run() {
+    setBusy(true); setErr("");
+    try { setR(await api(`/api/tenders/${tenderId}/readiness`, { method: "POST", timeout: 150000 })); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  }
+  const order = ["expired", "missing", "unknown", "specific", "ready", "na"];
+  const items = [...(r?.items || [])].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+  return (
+    <div className="space-y-3 border-t pt-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-semibold">How ready is the company?</h3>
+        <a href="/pm/company-documents" className="text-sm text-blue-700 hover:underline">Company documents</a>
+      </div>
+      <p className="text-sm text-gray-600">Compares what this tender asks for with the documents you keep once for all tenders.</p>
+      {bid.can_edit && <Btn type="button" disabled={busy} onClick={run}>{busy ? "Checking..." : r ? "Check again" : "Check readiness"}</Btn>}
+      {r && (
+        <>
+          <div className={`rounded-lg border p-3 text-sm ${READY[r.verdict][1]}`}>
+            <div className="font-bold">{READY[r.verdict][0]}</div>
+            <div className="mt-1 flex items-center gap-2"><div className="w-40"><Bar pct={r.score} /></div><span className="font-semibold">{r.score}%</span><span className="text-xs opacity-80">of the standing documents asked for are in your library and valid</span></div>
+            {r.note && <p className="mt-1 text-xs">{r.note}</p>}
+            <p className="mt-1 text-[11px] opacity-80">Checked {when(r.created)}{r.ai_used ? "" : " (matched by wording, not read by the AI)"}</p>
+          </div>
+          {r.stale && <div className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">Your documents or this checklist have changed since this check. {bid.can_edit && "Check again to update it."}</div>}
+          <ul className="divide-y rounded-lg border bg-white">
+            {items.map((i) => (
+              <li key={i.id} className="p-2.5 text-sm">
+                <div className="flex items-start justify-between gap-2"><span>{i.text}{i.mandatory && <span className="ml-1 text-[11px] font-semibold text-red-700">required</span>}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${READY_ITEM[i.status][1]}`}>{READY_ITEM[i.status][0]}</span></div>
+                {i.documents?.length > 0 && <div className="mt-0.5 text-xs text-gray-600">{i.documents.map((d) => `${d.name}${d.expires ? ` (valid to ${d.expires})` : ""}`).join(", ")}</div>}
+                {i.reason && i.status !== "ready" && <div className="mt-0.5 text-xs text-gray-600">{i.reason}</div>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
  * Check your bid before you submit: upload the DRAFT of your bid, and the AI compares it with the requirements, showing where each
  * is covered (the file and a quote) or what is missing or wrong. It never changes the checklist by itself: "Tick the covered ones" is a
@@ -373,6 +431,7 @@ export function BidSection({ tenderId, onChanged }) {
       <AiFindings bid={bid} busy={busy} onRead={readNow} />
       <BidDocuments bid={bid} busy={busy} setBusy={setBusy} onChange={changed} setErr={setErr} />
       <Checklist bid={bid} onChange={changed} setErr={setErr} />
+      <Readiness bid={bid} setErr={setErr} />
       <BidCheck bid={bid} onChange={changed} setErr={setErr} />
     </div>
   );
@@ -387,7 +446,7 @@ export function BidPanel({ tender, onClose, onChanged }) {
           <div>
             <h2 className="text-lg font-bold">{tender.title}</h2>
             <p className="text-sm text-gray-500">{[tender.buyer, tender.country, tender.deadline && `closes ${String(tender.deadline).slice(0, 10)}`].filter(Boolean).join(" · ")}
-              {tender.url && <> · <a href={tender.url} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">notice &#8599;</a></>}</p>
+              {tender.url && <> · <a href={safeHref(tender.url)} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">notice &#8599;</a></>}</p>
           </div>
           <button onClick={onClose} className="text-gray-500 hover:text-black text-2xl leading-none" aria-label="Close">&times;</button>
         </div>

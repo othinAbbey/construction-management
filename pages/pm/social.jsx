@@ -4,6 +4,7 @@ import { api, sendFile, useApi, when } from "../../lib/pm";
 import AdvertMaker, { MusicPicker, Preview, VoicePanel, audioMessage, postVoiceLines, useMixedVoice, useMusic, useVoiceState } from "../../components/pm/AdvertMaker";
 import { decodeParts, mixAdvert, renderMusic } from "../../lib/socialMusic";
 import { duration, renderVideo } from "../../lib/socialVideo";
+import { safeHref } from "../../lib/safe";
 
 const STATUS = { draft: ["Draft", "bg-gray-100 text-gray-700"], approved: ["Approved", "bg-blue-100 text-blue-800"], posted: ["Posted", "bg-green-100 text-green-800"], skipped: ["Skipped", "bg-yellow-100 text-yellow-800"] };
 const KIND = { tender: "Tender", subcontract: "Subcontract", availability: "Team available" };
@@ -17,7 +18,7 @@ function SlideRow({ s, i, n, editable, onChange, onMove, onRemove }) {
         <span className="font-semibold text-gray-500">{i + 1}.</span>
         <span className={`rounded-full px-2 py-0.5 font-semibold ${s.kind === "tender" ? "bg-blue-50 text-blue-800" : "bg-orange-50 text-orange-800"}`}>{KIND[s.kind]}</span>
         <span className="text-gray-500">{s.source_name}</span>
-        {s.url && <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline">Open the notice</a>}
+        {s.url && <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline">Open the notice</a>}
         {editable && <span className="ml-auto flex gap-1">
           <button disabled={i === 0} onClick={() => onMove(-1)} className="rounded border px-2 disabled:opacity-30" aria-label="Move up">↑</button>
           <button disabled={i === n - 1} onClick={() => onMove(1)} className="rounded border px-2 disabled:opacity-30" aria-label="Move down">↓</button>
@@ -192,7 +193,7 @@ export default function SocialPosts() {
                   <Btn disabled={!!busy} onClick={() => act("posted", { url: url || null }, "Marked as posted.")}>Mark as posted</Btn>
                 </div>
               )}
-              {post.status === "posted" && <div className="text-sm text-gray-700">Posted {when(post.posted_at)}{post.posted_url && <> · <a className="text-blue-700 hover:underline" href={post.posted_url} target="_blank" rel="noopener noreferrer">open the post</a></>}</div>}
+              {post.status === "posted" && <div className="text-sm text-gray-700">Posted {when(post.posted_at)}{post.posted_url && <> · <a className="text-blue-700 hover:underline" href={safeHref(post.posted_url)} target="_blank" rel="noopener noreferrer">open the post</a></>}</div>}
 
               {edit && <div className="space-y-2">
                 <h3 className="font-semibold text-gray-800">Slides ({edit.items.length} of 5)</h3>

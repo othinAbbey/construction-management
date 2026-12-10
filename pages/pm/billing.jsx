@@ -1,4 +1,5 @@
 import { Shell, Card, Panel, Table } from "../../components/pm/ui";
+import Link from "next/link";
 import { money, useApi } from "../../lib/pm";
 
 const LIMIT_LABEL = { boq_jobs_per_month: "BOQ extractions per month" };
@@ -9,7 +10,10 @@ export default function Billing() {
   const limit = b?.plan.limits.boq_jobs_per_month;
   return (
     <Shell title="Plan & Billing" error={error}>
-      <div className="text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg p-3">Subscriptions are coming soon. Everyone is on the Free plan for now and nothing is charged.</div>
+      <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+        <div className="font-semibold">You are not being charged, and we hold no payment details.</div>
+        <p className="mt-1">Everyone is on the Free plan for now. Paid plans are not available yet. If we introduce them, you will see the full price first, nothing will be charged until you clearly agree, and you will be able to cancel in a few clicks. <Link href="/pricing" className="font-medium underline">Read the plans and subscription terms</Link>.</p>
+      </div>
       {b && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

@@ -47,6 +47,7 @@ export default function Site() {
     const r = await syncQueue().catch(() => ({ sent: 0, failed: 0, stopped: "busy" }));
     setSyncing(false); await refresh();
     if (r.stopped === "session") { setExpired(true); setMsg({ kind: "warn", text: "Your sign-in has expired. Your updates are kept on this phone: sign in again to send them." }); }
+    else if (r.stopped === "terms") setMsg({ kind: "warn", text: "Please open the full app once to accept the updated Terms and Privacy Policy. Your updates are kept on this phone and will be sent after that." });
     else if (r.sent || r.failed) setMsg(r.failed ? { kind: "warn", text: `${r.sent} sent. ${r.failed} could not be sent: see Waiting.` } : { kind: "ok", text: `${r.sent} update${r.sent === 1 ? "" : "s"} sent.` });
     else if (!quiet && r.stopped === "offline") setMsg({ kind: "warn", text: "No connection yet. Your updates are safe on this phone." });
   }, [refresh]);

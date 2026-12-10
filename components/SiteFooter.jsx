@@ -5,7 +5,7 @@ export default function SiteFooter() {
   const org = useOrg();
   return (
     <footer className="bg-black text-gray-400 print:hidden">
-      <div className="max-w-7xl mx-auto px-4 py-10 grid gap-8 sm:grid-cols-2">
+      <div className="max-w-7xl mx-auto px-4 py-10 grid gap-8 sm:grid-cols-3">
         <div>
           <div className="text-white font-bold tracking-widest text-sm">{org?.name || PRODUCT}</div>
           <p className="mt-2 text-sm">Project control, estimating, material sourcing and a subcontracts marketplace in one workspace.</p>
@@ -17,6 +17,15 @@ export default function SiteFooter() {
           <div><Link href="/pm/sourcing" className="hover:text-yellow-400">Material sourcing</Link></div>
           <div><Link href="/pm/subcontracts" className="hover:text-yellow-400">Subcontracts marketplace</Link></div>
           <div><Link href="/pm/calculator" className="hover:text-yellow-400">Quantity calculator</Link></div>
+        </div>
+        <div className="text-sm space-y-2">
+          <div className="text-white font-semibold">Legal</div>
+          <div><Link href="/legal/terms" className="hover:text-yellow-400">Terms of Service</Link></div>
+          <div><Link href="/legal/privacy" className="hover:text-yellow-400">Privacy Policy</Link></div>
+          <div><Link href="/legal/cookies" className="hover:text-yellow-400">Cookie Policy</Link></div>
+          <div><Link href="/pricing" className="hover:text-yellow-400">Plans and subscription terms</Link></div>
+          <div><Link href="/contact" className="hover:text-yellow-400">Contact</Link></div>
+          <div><button type="button" onClick={() => window.dispatchEvent(new Event("bs:cookie-settings"))} className="hover:text-yellow-400">Cookie settings</button></div>
         </div>
       </div>
       <div className="border-t border-white/10 py-4 text-center text-xs">&copy; {new Date().getFullYear()} {org?.name || PRODUCT}. All rights reserved.</div>
