@@ -60,6 +60,7 @@ export default function CompanyDocuments() {
                 <div className="font-medium">{d.title || d.name}</div>
                 <div className="text-xs text-gray-500">{d.title ? `${d.name} · ` : ""}{d.issuer ? `issued by ${d.issuer}` : ""}</div>
                 {d.summary && <div className="mt-0.5 text-xs text-gray-600">{d.summary}</div>}
+                {d.task_title && <div className="mt-0.5 text-[11px] text-blue-700">Uploaded for the task: {d.task_title}</div>}
                 {d.classified_by === "ai" && <div className="mt-0.5 text-[11px] text-amber-700">Filled in by the AI: please check the type and date.</div>}
               </td>
               <td className="p-2.5">{canWrite ? <select aria-label="Type" className="border border-gray-300 rounded-md px-1.5 py-1 text-sm max-w-[16rem]" value={d.kind} onChange={(e) => change(d, { kind: e.target.value })}>{kinds.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select> : d.kind_label}</td>

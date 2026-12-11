@@ -457,6 +457,54 @@ export function BidPanel({ tender, onClose, onChanged }) {
 }
 
 /**
+ * Documents for one task. Whoever the task is assigned to uploads them here; they are kept under Company Documents as well,
+ * so they can be reused for other tenders. Anyone who can see the task can open them.
+ */
+function TaskDocuments({ task }) {
+  const input = useRef(null);
+  const [docs, setDocs] = useState(null), [kinds, setKinds] = useState([]), [kind, setKind] = useState(""), [expires, setExpires] = useState("");
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const load = () => api(`/api/tender_tasks/${task.id}/documents`).then(setDocs).catch((e) => setErr(e.message));
+  useEffect(() => { load(); api("/api/company-documents").then((x) => setKinds(x.kinds || [])).catch(() => {}); }, [task.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function upload(e) {
+    e.preventDefault();
+    const list = [...(input.current?.files || [])];
+    if (!list.length) return setErr("Choose a file first.");
+    setBusy(true); setErr("");
+    try {
+      for (const f of list) await sendFile(`/api/tender_tasks/${task.id}/documents?name=${encodeURIComponent(f.name)}${kind ? `&kind=${kind}` : ""}${expires && list.length === 1 ? `&expires=${expires}` : ""}`, f, { explain: true });
+      input.current.value = ""; setExpires(""); await load();
+    } catch (x) { setErr(x.message); } finally { setBusy(false); }
+  }
+  return (
+    <section className="space-y-2 border-t pt-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="font-semibold">Documents for this task</h3><a href="/pm/company-documents" className="text-sm text-blue-700 hover:underline">All company documents</a></div>
+      {err && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-2">{err}</div>}
+      {task.can_edit && (
+        <form onSubmit={upload} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-3 items-end">
+          <label className="text-sm text-gray-600 sm:col-span-3">File(s)<input ref={input} type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.txt,.zip" className="mt-1 block w-full text-sm" /></label>
+          <Select label="Type" value={kind} onChange={setKind} blank="Let the app work it out" options={kinds.map((k) => ({ v: k.id, l: k.label }))} />
+          <label className="text-sm text-gray-600">Expires (optional)<input type="date" className="mt-1 w-full border border-gray-300 rounded-md px-2.5 py-1.5" value={expires} onChange={(e) => setExpires(e.target.value)} /></label>
+          <Btn disabled={busy}>{busy ? "Uploading..." : "Upload"}</Btn>
+          <p className="text-[11px] text-gray-500 sm:col-span-3">Uploaded documents are also added to Company Documents.</p>
+        </form>
+      )}
+      {docs && !docs.length && <p className="text-sm text-gray-500">No documents uploaded for this task yet.</p>}
+      {docs?.length > 0 && (
+        <ul className="divide-y rounded-lg border bg-white">
+          {docs.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 text-sm">
+              <div><div className="font-medium">{d.title || d.name}</div><div className="text-xs text-gray-500">{d.kind_label}{d.expires ? ` · valid to ${d.expires}` : ""} · {size(d.size)} · {when(d.created)}</div></div>
+              <button className="text-blue-700 hover:underline" onClick={() => downloadFile({ name: d.name }, `/api/tender_tasks/${task.id}/documents/${d.id}/download`).catch((x) => setErr(x.message))}>Download</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/**
  * One task: where the bid stands, the tender's bid (AI reading, documents, checklist), and the progress notes.
  * The person it is assigned to (and whoever assigns tasks) can change it; directors and administrators see it read-only.
  */
@@ -496,6 +544,8 @@ export function TaskDetail({ id, onClose, onChanged }) {
             </section>
 
             <BidSection tenderId={t.tender} onChanged={() => { load(); onChanged?.(); }} />
+
+            <TaskDocuments task={t} />
 
             <section className="space-y-2">
               <h3 className="font-semibold">Progress notes</h3>
