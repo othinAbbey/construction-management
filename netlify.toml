@@ -1,0 +1,9 @@
+# Netlify settings for the website. Next.js is detected automatically; the security headers and the page caching rules are
+# in next.config.js so that they are the same on Netlify and when the site is run anywhere else.
+
+# Netlify serves the site over HTTPS only and redirects http:// to https:// by itself (Domain settings > HTTPS > Force HTTPS: keep it on).
+# Build files have a hash in their name: cache them for a year. (Pages themselves are never cached publicly: see next.config.js.)
+[[headers]]
+  for = "/_next/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
