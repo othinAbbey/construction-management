@@ -5,6 +5,7 @@ import { Btn, Card, Empty, Field, Form, Panel, Select, Shell } from "../../compo
 import { AiPill, BidPanel, ProgressCell, StageSteps, TaskDetail } from "../../components/pm/TaskProgress";
 import { addDays } from "../../lib/dates";
 import { api, can, getUser, money, sendFile, useApi } from "../../lib/pm";
+import { shrinkPhoto } from "../../lib/siteQueue";
 import AdvertMaker, { tenderToNotice } from "../../components/pm/AdvertMaker";
 import { safeHref } from "../../lib/safe";
 
@@ -83,14 +84,36 @@ function UploadTender({ onClose, onSaved }) {
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false), [err, setErr] = useState(""), [done, setDone] = useState("");
   const set = (k) => (x) => setV((s) => ({ ...s, [k]: x }));
+  // Buildsuite360's own team can list a tender for EVERY company (it then appears in everyone's tender search), and fill it in from a photo.
+  const [team, setTeam] = useState(false), [everyone, setEveryone] = useState(true), [reading, setReading] = useState(false), [found, setFound] = useState(null);
+  useEffect(() => { setTeam(!!getUser()?.platform_team); }, []);
+  function fillFrom(n) {
+    setFound(null);
+    setV((s) => ({ ...s, title: n.title || s.title, buyer: n.buyer || s.buyer, deadline: n.closes_date || s.deadline,
+      url: safeHref(n.website && !/^https?:/i.test(n.website) ? `https://${n.website}` : n.website) || s.url,
+      notes: [n.notice_type, n.reference && `Ref ${n.reference}`, n.summary, n.place].filter(Boolean).join(". ") || s.notes }));
+  }
+  async function readPhoto(file) {
+    if (!file) return;
+    setErr(""); setDone(""); setFound(null); setReading(true);
+    try {
+      const r = await sendFile("/api/social/read-notice", await shrinkPhoto(file), { explain: true });
+      if (r.notices.length === 1) fillFrom(r.notices[0]); else setFound(r);
+    } catch (x) { setErr(x.message); } finally { setReading(false); }
+  }
   async function submit(e) {
     e.preventDefault(); setBusy(true); setErr(""); setDone("");
     let row = null;
     try {
       const body = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ""));
-      row = await api("/api/tenders", { method: "POST", body: { ...body, source: "manual", status: "interested" } });
+      let origin = { source: "manual" };
+      if (team && everyone) {
+        const listed = await api("/api/tenders/listed", { method: "POST", body: { title: body.title, buyer: body.buyer, country: body.country, deadline: body.deadline, url: body.url, description: body.notes } });
+        origin = { source: "buildsuite360", external_id: listed.id };
+      }
+      row = await api("/api/tenders", { method: "POST", body: { ...body, ...origin, status: "interested" } });
       for (const f of files) await sendFile(`/api/tenders/${row.id}/documents?name=${encodeURIComponent(f.name)}`, f);
-      onSaved(); setDone(`Added "${row.title}" to your Pipeline${files.length ? `; the AI is reading ${files.length === 1 ? "the file" : "the files"}. Open Bid in the Pipeline to see the checklist` : ""}. You can add another, or close this window.`);
+      onSaved(); setDone(`Added "${row.title}" to your Pipeline${team && everyone ? " and listed it for every company under Find tenders" : ""}${files.length ? `; the AI is reading ${files.length === 1 ? "the file" : "the files"}. Open Bid in the Pipeline to see the checklist` : ""}. You can add another, or close this window.`);
       setV({ title: "", buyer: "", country: "Uganda", deadline: "", url: "", notes: "" }); setFiles([]);
     } catch (x) {
       if (row) { onSaved(); setDone(""); setErr(`The tender was added to your Pipeline, but a file could not be uploaded (${x.message}). Open Bid on it to upload again.`); }
@@ -107,6 +130,17 @@ function UploadTender({ onClose, onSaved }) {
         </div>
         {err && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{err}</div>}
         {done && <div className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg p-3">{done}</div>}
+        {team && <div className="rounded-lg border border-yellow-300 bg-yellow-50 p-3 space-y-2">
+          <label className={`inline-block rounded-lg bg-yellow-500 px-4 py-2 text-sm font-semibold text-black cursor-pointer ${reading ? "opacity-60 pointer-events-none" : ""}`}>
+            {reading ? "Reading the notice..." : "Fill in from a photo of the notice"}
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="hidden" onChange={(e) => { readPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
+          <p className="text-xs text-gray-600">A photo, screenshot or PDF of a newspaper or website notice. The AI fills in the fields below; check them before you save.</p>
+          {found && <div className="space-y-1"><div className="text-sm text-gray-700">That picture has {found.notices.length} notices. Pick one:</div>
+            {found.notices.map((n, i) => <button type="button" key={i} onClick={() => fillFrom(n)} className="block w-full text-left rounded-lg border bg-white px-3 py-2 text-sm hover:bg-yellow-50"><b>{n.title}</b><span className="text-gray-500"> &middot; {n.buyer}{n.closes_date ? ` · closes ${n.closes_date}` : ""}</span></button>)}</div>}
+          <label className="flex items-start gap-2 text-sm text-gray-800"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} className="mt-1" />
+            <span><b>List it for every company</b>: it appears in everyone's tender search (Buildsuite360 listings) until its deadline passes. Untick to keep it in your own Pipeline only.</span></label>
+        </div>}
         <Field label="Tender title" required value={v.title} onChange={set("title")} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Client / buyer" value={v.buyer} onChange={set("buyer")} />
@@ -121,6 +155,24 @@ function UploadTender({ onClose, onSaved }) {
         <div className="flex justify-end gap-2"><Btn kind="secondary" type="button" onClick={onClose}>Close</Btn><Btn disabled={busy || !v.title.trim()}>{busy ? "Adding..." : "Add to pipeline"}</Btn></div>
       </form>
     </div>
+  );
+}
+
+/** Buildsuite360 team only: the tenders listed for every company, with a way to take one off. */
+function ListedByTeam({ refresh }) {
+  const [rows, setRows] = useState(null), [err, setErr] = useState("");
+  const load = () => api("/api/tenders/listed").then((r) => setRows(r.items)).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const remove = async (r) => { if (!confirm(`Take "${r.title}" off everyone's list?`)) return; try { await api(`/api/tenders/listed/${r.id}`, { method: "DELETE" }); load(); } catch (e) { setErr(e.message); } };
+  return (
+    <details className="bg-white border rounded-xl p-4 text-sm">
+      <summary className="cursor-pointer font-medium text-gray-700">Tenders you listed for every company{rows ? ` (${rows.length})` : ""}</summary>
+      {err && <div className="mt-2 text-red-700">{err}</div>}
+      <ul className="mt-3 divide-y">
+        {(rows || []).map((r) => <li key={r.id} className="py-2 flex flex-wrap items-center gap-2"><span className="font-medium flex-1 min-w-[12rem]">{r.title}</span><span className="text-xs text-gray-500">{r.buyer || ""} {r.deadline ? `· closes ${String(r.deadline).slice(0, 10)}` : "· no deadline"}</span><button onClick={() => remove(r)} className="text-xs font-semibold text-red-700 hover:underline">Remove</button></li>)}
+        {rows && !rows.length && <li className="py-2 text-gray-500">Nothing listed yet.</li>}
+      </ul>
+    </details>
   );
 }
 
@@ -192,17 +244,18 @@ function Search({ canWrite, onSaved }) {
   }, [sources.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const sourceName = (id) => sources.data?.find((s) => s.id === id)?.name || SITE_NAME[id] || id;
   // Buildsuite360's own team can turn any notice into a social media advert in one click
-  const [owner, setOwner] = useState(false), [advert, setAdvert] = useState(null), [uploading, setUploading] = useState(false);
+  const [owner, setOwner] = useState(false), [advert, setAdvert] = useState(null), [uploading, setUploading] = useState(false), [listedN, setListedN] = useState(0);
   useEffect(() => { setOwner(!!getUser()?.platform_team); }, []);
 
   return (
     <div className="space-y-4">
       {advert && <AdvertMaker notice={advert} onClose={() => setAdvert(null)} />}
-      {uploading && <UploadTender onClose={() => setUploading(false)} onSaved={onSaved} />}
+      {uploading && <UploadTender onClose={() => { setUploading(false); setListedN((n) => n + 1); run(1); }} onSaved={onSaved} />}
       {canWrite && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-yellow-400 bg-yellow-50/50 p-3 text-sm">
         <span className="text-gray-700">Found a tender that isn't listed here?</span>
         <Btn type="button" onClick={() => setUploading(true)}>Upload a tender</Btn>
       </div>}
+      {owner && <ListedByTeam refresh={listedN} />}
       {(err || sources.error) && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{err || sources.error}</div>}
       <Panel>
         <form onSubmit={(e) => { e.preventDefault(); run(1); }} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
