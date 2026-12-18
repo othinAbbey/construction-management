@@ -10,9 +10,16 @@ export default function App({ Component, pageProps }) {
     <div className="flex flex-col min-h-screen overflow-x-hidden bg-gray-50 text-gray-800">
       <Head>
         <title>{PRODUCT}</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="description" content="Project management, BOQ extraction and material sourcing for construction companies." />
         <link rel="icon" href="/favicon.ico" />
+        {/* Installable on a phone home screen (iPhone: Share, Add to Home Screen). The Site Updates page replaces the manifest with its own (same key). */}
+        <link rel="manifest" href="/app.webmanifest" key="manifest" />
+        <meta name="theme-color" content="#EAB308" key="theme-color" />
+        <link rel="apple-touch-icon" href="/site-icon-512.png" key="apple-touch-icon" />
+        <meta name="apple-mobile-web-app-capable" content="yes" key="apple-capable" />
+        <meta name="apple-mobile-web-app-title" content="Buildsuite360" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
       </Head>
       {!Component.bare && <SiteNav />}
       <main className="flex-1"><Component {...pageProps} /></main>

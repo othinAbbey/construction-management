@@ -125,6 +125,122 @@ function AiFindings({ bid, busy, onRead }) {
   );
 }
 
+
+const ACCESS_TONE = { free_download: "bg-green-100 text-green-800", free_email: "bg-green-100 text-green-800", collect: "bg-green-100 text-green-800", paid_email: "bg-amber-100 text-amber-900", paid_other: "bg-amber-100 text-amber-900" };
+const REQ_STATUS = { sent: "Request sent. Waiting for the documents.", awaiting_proof: "Request sent. Pay, then upload the proof of payment below.", proof_ready: "Proof of payment uploaded. Send it to the buyer below.", proof_sent: "Proof of payment sent. Waiting for the documents." };
+
+/** Getting the bid documents: what the notice says (free or bought, how), an AI-drafted request email, and the proof of payment when they are bought. */
+function GetDocuments({ bid, setErr }) {
+  const tenderId = bid.tender.id;
+  const [s, setS] = useState(null), [draft, setDraft] = useState(null), [busy, setBusy] = useState(false), [proofNote, setProofNote] = useState("");
+  const proof = useRef(null);
+  const load = () => api(`/api/tenders/${tenderId}/doc-request`).then(setS).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, [tenderId, bid.ai?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const run = async (fn) => { setBusy(true); setErr(""); try { await fn(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  if (!s) return null;
+  const facts = [["Closes", s.deadline], ["Bid security", s.bid_security], ["Site visit / pre-bid meeting", s.site_visit], ["Fee for the documents", s.fee], ["How to get them", s.how_to_obtain]].filter(([, v]) => v);
+  const edit = bid.can_edit, req = s.request;
+  const startDraft = () => run(async () => { const d = await api(`/api/tenders/${tenderId}/doc-request/draft`, { method: "POST", body: { paid: s.paid === true } }); setDraft(d); });
+  const send = () => run(async () => {
+    await api(`/api/tenders/${tenderId}/doc-request/send`, { method: "POST", body: { to: draft.to, cc: draft.cc, subject: draft.subject, body: draft.body, paid: draft.paid } });
+    setDraft(null); await load();
+  });
+  const uploadProof = () => { const f = proof.current?.files?.[0]; if (!f) return setErr("Choose the receipt or proof of payment first."); run(async () => { await sendFile(`/api/tenders/${tenderId}/doc-request/proof?name=${encodeURIComponent(f.name)}`, f, { explain: true }); proof.current.value = ""; await load(); }); };
+  const sendProof = () => run(async () => { await api(`/api/tenders/${tenderId}/doc-request/proof/send`, { method: "POST", body: proofNote ? { message: proofNote } : {} }); setProofNote(""); await load(); });
+  return (
+    <section className="space-y-3 rounded-xl border border-yellow-300 bg-yellow-50/40 p-4">
+      <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">Get the bid documents</h3>
+        {s.access_label ? <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${ACCESS_TONE[s.access] || "bg-gray-100"}`}>{s.access_label}</span>
+          : <span className="text-xs text-gray-500">{s.read ? "The notice does not say how to get the documents." : "Reading the notice..."}</span>}</div>
+      {facts.length > 0 && <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-2 text-sm">{facts.map(([k, v]) => <div key={k}><dt className="text-xs text-gray-500">{k}</dt><dd className="font-medium">{v}</dd></div>)}</dl>}
+      {s.contacts?.length > 0 && <div className="text-sm"><div className="text-xs text-gray-500">Email addresses in the notice</div><ul className="mt-0.5 space-y-0.5">{s.contacts.map((c) => <li key={c.email}><span className="font-medium">{c.email}</span> <span className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${c.purpose === "documents_request" ? "bg-green-100 text-green-800" : c.purpose === "bid_submission" ? "bg-red-100 text-red-800" : "bg-gray-100 text-gray-700"}`}>{c.label}</span>{c.note && <span className="ml-1 text-xs text-gray-500">&ldquo;{c.note}&rdquo;</span>}</li>)}</ul></div>}
+      {s.access === "free_download" && s.documents_url && <p className="text-sm">The notice says the documents are free to download. <a href={safeHref(s.documents_url)} target="_blank" rel="noreferrer" className="font-semibold text-blue-700 hover:underline">Open the download page &#8599;</a>, then upload what you get under Bid documents below, and the checklist fills in.</p>}
+      {s.access === "collect" && <p className="text-sm">The notice says to collect the documents free at the office. Upload them below once you have them.</p>}
+      {s.access === "paid_other" && <p className="text-sm">The notice says the documents are bought at an office, bank or portal{s.documents_url ? <> (<a href={safeHref(s.documents_url)} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">portal &#8599;</a>)</> : ""}. After paying, upload the receipt as proof and the documents below.</p>}
+      {req && <p className="rounded-lg border bg-white p-2 text-sm"><b>{REQ_STATUS[req.status]}</b> <span className="text-gray-500">Sent to {req.to}{req.cc.length ? `, copied to ${req.cc.join(", ")}` : ""}, {when(req.sent_at)}.</span></p>}
+      {edit && (s.needs_email || s.access === null) && !draft && <div className="flex flex-wrap items-center gap-2">
+        <Btn type="button" disabled={busy || !s.email_on} onClick={startDraft}>{busy ? "Drafting..." : req ? "Write another request" : "Request bid documents"}</Btn>
+        {!s.email_on && <span className="text-xs text-amber-800">Email is not switched on for this site yet (an administrator sets RESEND_API_KEY on the server).</span>}
+        {s.access === null && <span className="text-xs text-gray-500">The notice did not say how, so check the address before sending.</span>}
+      </div>}
+      {draft && (
+        <div className="space-y-2 rounded-lg border bg-white p-3">
+          <p className="text-xs text-gray-500">{draft.by === "ai" ? "Drafted by the AI from the notice." : "A standard request."} Read and change it. Nothing is sent until you press Send. Replies come to your own email address.</p>
+          <label className="block text-sm text-gray-600">To<input list="notice-emails" className="mt-1 w-full border border-gray-300 rounded-md px-2.5 py-1.5" value={draft.to} placeholder="choose an address from the notice, or type one" onChange={(e) => setDraft({ ...draft, to: e.target.value })} /></label>
+          <datalist id="notice-emails">{(s.contacts || []).map((c) => <option key={c.email} value={c.email}>{c.label}</option>)}</datalist>
+          {(() => { const c = (s.contacts || []).find((x) => x.email === draft.to.trim().toLowerCase()); return c && c.purpose === "bid_submission" ? <p className="text-xs text-red-700">The notice gives this address for submitting bids, not for asking for documents. Check before sending.</p> : null; })()}
+          {s.cc_options.length > 0 && <fieldset className="text-sm text-gray-600"><legend>Copy (cc) the team</legend>
+            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">{s.cc_options.map((u) => <label key={u.email} className="inline-flex items-center gap-1.5"><input type="checkbox" checked={draft.cc.includes(u.email)} onChange={(e) => setDraft({ ...draft, cc: e.target.checked ? [...draft.cc, u.email] : draft.cc.filter((x) => x !== u.email) })} />{u.name}</label>)}</div></fieldset>}
+          <label className="block text-sm text-gray-600">Subject<input className="mt-1 w-full border border-gray-300 rounded-md px-2.5 py-1.5" value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} /></label>
+          <label className="block text-sm text-gray-600">Message<textarea rows={9} className="mt-1 w-full border border-gray-300 rounded-md px-2.5 py-1.5 text-sm" value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} /></label>
+          <label className="inline-flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={draft.paid} onChange={(e) => setDraft({ ...draft, paid: e.target.checked })} /> The documents are bought (I will upload proof of payment next)</label>
+          <div className="flex justify-end gap-2"><Btn type="button" kind="secondary" onClick={() => setDraft(null)}>Cancel</Btn><Btn type="button" disabled={busy || !draft.to.trim()} onClick={send}>{busy ? "Sending..." : "Send request"}</Btn></div>
+        </div>
+      )}
+      {edit && req?.paid && req.status !== "proof_sent" && (
+        <div className="space-y-2 rounded-lg border bg-white p-3">
+          <h4 className="text-sm font-semibold">Proof of payment</h4>
+          <p className="text-xs text-gray-500">After you pay, upload the receipt, bank slip or screenshot (PDF, JPG or PNG). It is sent to {req.to} so they can issue the documents.</p>
+          <input ref={proof} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="block w-full text-sm" />
+          <div className="flex flex-wrap gap-2"><Btn type="button" kind="secondary" disabled={busy} onClick={uploadProof}>{req.proof ? "Replace the proof" : "Upload the proof"}</Btn></div>
+          {req.proof && <>
+            <p className="text-sm">Uploaded: <b>{req.proof.name}</b> ({size(req.proof.size)})</p>
+            <label className="block text-sm text-gray-600">Message with the proof (optional)<textarea rows={3} className="mt-1 w-full border border-gray-300 rounded-md px-2.5 py-1.5 text-sm" value={proofNote} onChange={(e) => setProofNote(e.target.value)} placeholder="A short standard message is used if you leave this empty" /></label>
+            <Btn type="button" disabled={busy} onClick={sendProof}>{busy ? "Sending..." : "Send the proof of payment"}</Btn></>}
+        </div>
+      )}
+      {req && !draft && <p className="text-xs text-gray-500">When the documents arrive by email or from the website, upload them under Bid documents below; the AI reads them and fills in the checklist.</p>}
+    </section>
+  );
+}
+
+/** What it costs to submit this bid: the document fee, bid security, site visit and the rest, totalled per currency (never mixed). The sums are worked out by the server. */
+function BidCosts({ bid, setErr }) {
+  const tenderId = bid.tender.id;
+  const [c, setC] = useState(null), [busy, setBusy] = useState(false), [f, setF] = useState({ kind: "other", label: "", amount: "", currency: "UGX" });
+  const load = () => api(`/api/tenders/${tenderId}/bid-costs`).then(setC).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, [tenderId, bid.ai?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const run = async (fn) => { setBusy(true); setErr(""); try { setC(await fn()); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  if (!c) return null;
+  const edit = c.can_edit, fmt = (n) => Number(n).toLocaleString("en-UG", { maximumFractionDigits: 2 });
+  const suggest = () => run(() => api(`/api/tenders/${tenderId}/bid-costs/suggest`, { method: "POST" }));
+  const patch = (id, body) => run(() => api(`/api/bid_costs/${id}`, { method: "PATCH", body }));
+  const price = (i) => { const v = prompt(`Amount for "${i.label}" (${i.currency}):`, i.amount ?? ""); if (v !== null) patch(i.id, { amount: v.trim() === "" ? null : v.replace(/,/g, "") }); };
+  const add = (e) => { e.preventDefault(); run(async () => { const r = await api(`/api/tenders/${tenderId}/bid-costs`, { method: "POST", body: { ...f, label: f.label || c.kinds[f.kind], amount: f.amount === "" ? null : f.amount } }); setF({ kind: "other", label: "", amount: "", currency: c.default_currency }); return r; }); };
+  const currencies = Object.entries(c.by_currency);
+  return (
+    <section className="space-y-3 rounded-xl border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Cost of this bid</h3>
+        {edit && <Btn type="button" kind="secondary" disabled={busy} onClick={suggest}>{c.items.some((i) => i.source === "notice") ? "Check the notice for more costs" : "Work out the costs from the notice"}</Btn>}</div>
+      {!c.items.length && <p className="text-sm text-gray-500">{edit ? "Nothing yet. Press the button to take the document fee, bid security and site visit from the notice, or add costs yourself below." : "No costs listed yet."}</p>}
+      {currencies.length > 0 && <div className="grid gap-2 sm:grid-cols-2">{currencies.map(([cur, t]) => (
+        <div key={cur} className="rounded-lg bg-gray-50 p-3 text-sm space-y-0.5">
+          <div className="font-semibold">Total {cur} {fmt(t.total)}</div>
+          <div className="text-xs text-gray-600">Comes back if you do not win (cash bid security): {cur} {fmt(t.refundable)}</div>
+          <div className="text-xs text-gray-600">Spent for good (fees, visit, printing...): {cur} {fmt(t.non_recoverable)}</div>
+          <div className="text-xs text-gray-600">Already paid {cur} {fmt(t.paid)} &middot; still to pay {cur} {fmt(t.to_pay)}</div>
+        </div>))}</div>}
+      {c.unpriced.length > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900">Not priced yet, so not in the totals: {c.unpriced.map((u) => u.label).join("; ")}.</p>}
+      {c.items.length > 0 && <ul className="divide-y rounded-lg border bg-white">{c.items.map((i) => (
+        <li key={i.id} className="flex flex-wrap items-start justify-between gap-2 p-2.5 text-sm">
+          <div className="min-w-0 flex-1"><div className="font-medium">{i.label} <span className="ml-1 text-xs font-normal text-gray-500">{c.kinds[i.kind]}{i.refundable ? " · comes back if not won" : ""}</span></div>
+            {i.note && <div className="text-xs text-gray-500">{i.note}</div>}</div>
+          <div className="flex items-center gap-3"><span className={i.amount == null ? "text-amber-800" : "font-semibold"}>{i.amount == null ? "no price yet" : `${i.currency} ${fmt(i.amount)}`}</span>
+            {edit && <><button className="text-xs text-blue-700 hover:underline" onClick={() => price(i)}>{i.amount == null ? "Enter price" : "Change"}</button>
+              <label className="inline-flex items-center gap-1 text-xs text-gray-600"><input type="checkbox" checked={i.status === "paid"} onChange={(e) => patch(i.id, { status: e.target.checked ? "paid" : "estimated" })} />paid</label>
+              <button className="text-xs text-red-700 hover:underline" onClick={() => confirm(`Remove "${i.label}"?`) && run(() => api(`/api/bid_costs/${i.id}`, { method: "DELETE" }))}>Remove</button></>}</div>
+        </li>))}</ul>}
+      {edit && <form onSubmit={add} className="grid gap-2 sm:grid-cols-5 items-end">
+        <Select label="Kind" value={f.kind} blank={null} onChange={(v) => setF({ ...f, kind: v })} options={Object.entries(c.kinds).map(([v, l]) => ({ v, l }))} />
+        <label className="text-sm text-gray-600 sm:col-span-2">Label<input className="mt-1 w-full border border-gray-300 rounded-md px-2.5 py-1.5" value={f.label} placeholder={c.kinds[f.kind]} onChange={(e) => setF({ ...f, label: e.target.value })} /></label>
+        <label className="text-sm text-gray-600">Amount<input type="number" min="0" step="any" className="mt-1 w-full border border-gray-300 rounded-md px-2.5 py-1.5" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
+        <div className="flex gap-2"><Select label="Currency" value={f.currency} blank={null} onChange={(v) => setF({ ...f, currency: v })} options={c.currencies.map((x) => ({ v: x, l: x }))} /><Btn disabled={busy}>Add</Btn></div>
+      </form>}
+      <p className="text-[11px] text-gray-400">Amounts in different currencies are never added together or converted. A percentage security is worked out from the tender's estimated value; change it when your bid price is known.</p>
+    </section>
+  );
+}
+
 /** Bid documents uploaded by the company: bought, collected, or received by email. */
 function BidDocuments({ bid, busy, setBusy, onChange, setErr }) {
   const input = useRef(null);
@@ -154,7 +270,7 @@ function BidDocuments({ bid, busy, setBusy, onChange, setErr }) {
           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!busy && e.dataTransfer.files.length) upload([...e.dataTransfer.files]); }}>
           <span className="font-semibold text-gray-800">{busy ? "Uploading..." : "Upload bid documents"}</span>
           <span className="text-xs">Click or drop PDF, Word (.docx) or text files, up to 25 MB each</span>
-          <input ref={input} type="file" multiple accept=".pdf,.docx,.txt" className="hidden" disabled={busy} onChange={(e) => e.target.files.length && upload([...e.target.files])} />
+          <input ref={input} type="file" multiple accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" className="hidden" disabled={busy} onChange={(e) => e.target.files.length && upload([...e.target.files])} />
         </label>
       )}
     </section>
@@ -179,7 +295,7 @@ function Checklist({ bid, onChange, setErr }) {
   return (
     <section className="space-y-2">
       <div className="flex items-baseline justify-between gap-2"><h3 className="font-semibold">Requirements checklist</h3>{counted.length > 0 && <span className="text-sm text-gray-600">{done} of {counted.length} ready</span>}</div>
-      {!bid.checklist.length && <p className="text-sm text-gray-500">{bid.can_edit ? "Nothing yet. The AI fills this in from the bid documents; you can also add items yourself." : "No requirements listed yet."}</p>}
+      {!bid.checklist.length && <p className="text-sm text-gray-500">{bid.can_edit ? "Nothing yet. The AI fills this in from the notice and the bid documents. If the notice is a picture, add a photo or screenshot of it under Bid documents and press Read again. You can also add items yourself." : "No requirements listed yet."}</p>}
       {Object.entries(groups).map(([g, items]) => (
         <div key={g}>
           <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mt-2">{g}</div>
@@ -345,7 +461,7 @@ function BidCheck({ bid, onChange, setErr }) {
             onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!busy && e.dataTransfer.files.length) upload([...e.dataTransfer.files]); }}>
             <span className="font-semibold text-gray-800">{busy === "upload" ? "Uploading..." : "Upload your draft bid"}</span>
             <span className="text-xs">Click or drop PDF, Word (.docx) or text files</span>
-            <input ref={input} type="file" multiple accept=".pdf,.docx,.txt" className="hidden" disabled={!!busy} onChange={(e) => e.target.files.length && upload([...e.target.files])} />
+            <input ref={input} type="file" multiple accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" className="hidden" disabled={!!busy} onChange={(e) => e.target.files.length && upload([...e.target.files])} />
           </label>
           <Btn type="button" disabled={!!busy || !drafts.length} onClick={run}>{busy === "check" ? "Checking... this can take a minute" : check ? "Check again" : "Check my bid"}</Btn>
         </div>
@@ -429,6 +545,8 @@ export function BidSection({ tenderId, onChanged }) {
     <div className="space-y-4">
       {err && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{err}</div>}
       <AiFindings bid={bid} busy={busy} onRead={readNow} />
+      <GetDocuments bid={bid} setErr={setErr} />
+      <BidCosts bid={bid} setErr={setErr} />
       <BidDocuments bid={bid} busy={busy} setBusy={setBusy} onChange={changed} setErr={setErr} />
       <Checklist bid={bid} onChange={changed} setErr={setErr} />
       <Readiness bid={bid} setErr={setErr} />

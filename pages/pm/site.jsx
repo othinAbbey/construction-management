@@ -152,10 +152,10 @@ export default function Site() {
     <div className="mx-auto w-full max-w-md px-4 pb-24 pt-4 space-y-4">
       <Head>
         <title>Site Updates</title>
-        <link rel="manifest" href="/site.webmanifest" />
-        <meta name="theme-color" content="#EAB308" />
-        <link rel="apple-touch-icon" href="/site-icon-192.png" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <link rel="manifest" href="/site.webmanifest" key="manifest" />
+        <meta name="theme-color" content="#EAB308" key="theme-color" />
+        <link rel="apple-touch-icon" href="/site-icon-192.png" key="apple-touch-icon" />
+        <meta name="apple-mobile-web-app-capable" content="yes" key="apple-capable" />
       </Head>
 
       <header className="flex items-center justify-between gap-3">

@@ -17,14 +17,13 @@ const STATUS = ["saved", "interested", "bidding", "submitted", "won", "lost", "d
 const STATUS_TONE = { saved: "bg-gray-100 text-gray-700", interested: "bg-blue-100 text-blue-800", bidding: "bg-yellow-100 text-yellow-800", submitted: "bg-purple-100 text-purple-800", won: "bg-green-100 text-green-800", lost: "bg-red-100 text-red-700", dismissed: "bg-gray-100 text-gray-400" };
 
 /**
- * Other places to find tenders. None of these offers a feed the app may read (World Bank, AfDB, UNDP and Uganda eGP are
+ * Other places to find tenders. None of these offers a feed the app may read (World Bank, AfDB, UNDP, Uganda e-GP and the team's own listings are
  * searched directly by the API), so the page links to them and
  * "Add a tender from here" records what you find in the pipeline (tagged with the source). `free`: notices can be read without paying.
  */
 export const TENDER_SITES = [
   { group: "UN agencies and international organisations", sites: [
     { id: "ungm", name: "UN Global Marketplace (UNGM)", url: "https://www.ungm.org/Public/Notice", free: true, note: "Tenders from UN agencies (UNHCR, UNICEF, FAO, IOM, WFP, UNDP...). Filter by country Uganda. Register free as a supplier; some agencies only accept bids from registered companies." },
-    { id: "undp", name: "UNDP procurement notices", url: "https://procurement-notices.undp.org/", free: true, note: "UNDP's own notices; bids are submitted through UNDP's supplier portal after registering a profile." },
     { id: "unicef_ug", name: "UNICEF Uganda procurement", url: "https://www.unicef.org/uganda/procurement", free: true, note: "How UNICEF Uganda buys and where it advertises (its tenders are posted on UNGM)." },
     { id: "idlo", name: "IDLO procurement", url: "https://www.idlo.int/procurement", free: true, note: "International Development Law Organization, which builds justice centres and offices in Uganda." },
   ] },
@@ -33,7 +32,7 @@ export const TENDER_SITES = [
     { id: "greatugandajobs", name: "Great Uganda Jobs: Tenders in Uganda", url: "https://www.greatugandajobs.com/", free: true, note: "Free local board carrying many NGO and UNHCR notices, plus yearly supplier pre-qualification calls. Open the \"Tenders in Uganda\" category." },
   ] },
   { group: "Ugandan government and newspapers", sites: [
-    { id: "egp", name: "Uganda e-GP portal", url: "https://egpuganda.go.ug/", free: true, note: "Official government tenders (ministries, districts, agencies). Register as a supplier to receive notices by email." },
+    { id: "unabsec", name: "UNABSEC: tenders for contractors", url: "https://www.unabsec.co.ug/opportunities/tenders", free: true, note: "Tenders and opportunities shared with building and civil contractors. The site asks every visitor to pass a security check, so the app cannot read it for you: open it, and add any tender you find with Add." },
     { id: "ppda", name: "PPDA", url: "https://www.ppda.go.ug/", free: true, note: "Public Procurement and Disposal of Public Assets Authority: bid notices and procurement rules." },
     { id: "monitor", name: "Daily Monitor tenders", url: "https://monitor.co.ug/uganda/jobs/tenders", free: true, note: "Tender adverts from NGOs, government and companies." },
     { id: "newvision", name: "New Vision", url: "https://www.newvision.co.ug/", free: true, note: "Newspaper tender notices, including UN and NGO adverts." },
@@ -43,7 +42,7 @@ export const TENDER_SITES = [
     { id: "tendersontime", name: "TendersOnTime: Uganda construction", url: "https://www.tendersontime.com/uganda-tenders/construction-tenders/", free: false, note: "Another aggregator with email alerts; details need a subscription." },
   ] },
 ];
-const SITE_NAME = { worldbank: "World Bank", afdb: "African Development Bank", manual: "Added by hand", ...Object.fromEntries(TENDER_SITES.flatMap((g) => g.sites.map((x) => [x.id, x.name]))) };
+const SITE_NAME = { worldbank: "World Bank", afdb: "African Development Bank", undp: "UNDP", egp: "Uganda e-GP", buildsuite360: "Buildsuite360 listings", manual: "Added by hand", ...Object.fromEntries(TENDER_SITES.flatMap((g) => g.sites.map((x) => [x.id, x.name]))) };
 
 /** The fields of a pipeline tender: used by Add manually, Edit, and Add a tender from here. */
 const TENDER_FIELDS = [
@@ -85,7 +84,7 @@ function UploadTender({ onClose, onSaved }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState(""), [done, setDone] = useState("");
   const set = (k) => (x) => setV((s) => ({ ...s, [k]: x }));
   // Buildsuite360's own team can list a tender for EVERY company (it then appears in everyone's tender search), and fill it in from a photo.
-  const [team, setTeam] = useState(false), [everyone, setEveryone] = useState(true), [reading, setReading] = useState(false), [found, setFound] = useState(null);
+  const [photo, setPhoto] = useState(null), [team, setTeam] = useState(false), [everyone, setEveryone] = useState(true), [reading, setReading] = useState(false), [found, setFound] = useState(null);
   useEffect(() => { setTeam(!!getUser()?.platform_team); }, []);
   function fillFrom(n) {
     setFound(null);
@@ -93,11 +92,23 @@ function UploadTender({ onClose, onSaved }) {
       url: safeHref(n.website && !/^https?:/i.test(n.website) ? `https://${n.website}` : n.website) || s.url,
       notes: [n.notice_type, n.reference && `Ref ${n.reference}`, n.summary, n.place].filter(Boolean).join(". ") || s.notes }));
   }
+  // Paste a forwarded tender email (for example from a mailing list) or text copied from a website: the AI finds the tender(s) in it.
+  const [pasted, setPasted] = useState("");
+  async function readPasted() {
+    setErr(""); setDone(""); setFound(null); setReading(true);
+    try {
+      const r = await api("/api/social/read-notice-text", { method: "POST", body: { text: pasted }, timeout: 90000 });
+      const keep = pasted.trim().slice(0, 1900);                              // the notice text stays with the tender, so its requirements can be read later
+      const pick = (n) => { fillFrom(n); setV((x) => ({ ...x, notes: keep })); };
+      if (r.notices.length === 1) pick(r.notices[0]); else setFound({ ...r, pick });
+    } catch (x) { setErr(x.message); } finally { setReading(false); }
+  }
   async function readPhoto(file) {
     if (!file) return;
     setErr(""); setDone(""); setFound(null); setReading(true);
     try {
-      const r = await sendFile("/api/social/read-notice", await shrinkPhoto(file), { explain: true });
+      const small = await shrinkPhoto(file); setPhoto({ blob: small, name: file.name || "notice.jpg" });          // kept with the tender, so the AI can read the whole notice later
+      const r = await sendFile("/api/social/read-notice", small, { explain: true });
       if (r.notices.length === 1) fillFrom(r.notices[0]); else setFound(r);
     } catch (x) { setErr(x.message); } finally { setReading(false); }
   }
@@ -110,11 +121,13 @@ function UploadTender({ onClose, onSaved }) {
       if (team && everyone) {
         const listed = await api("/api/tenders/listed", { method: "POST", body: { title: body.title, buyer: body.buyer, country: body.country, deadline: body.deadline, url: body.url, description: body.notes } });
         origin = { source: "buildsuite360", external_id: listed.id };
+        if (photo) await sendFile(`/api/tenders/listed/${listed.id}/notice?name=${encodeURIComponent(photo.name)}`, photo.blob, { explain: true });
       }
       row = await api("/api/tenders", { method: "POST", body: { ...body, ...origin, status: "interested" } });
+      if (photo && !(team && everyone)) await sendFile(`/api/tenders/${row.id}/documents?name=${encodeURIComponent(photo.name)}`, photo.blob, { explain: true });
       for (const f of files) await sendFile(`/api/tenders/${row.id}/documents?name=${encodeURIComponent(f.name)}`, f);
       onSaved(); setDone(`Added "${row.title}" to your Pipeline${team && everyone ? " and listed it for every company under Find tenders" : ""}${files.length ? `; the AI is reading ${files.length === 1 ? "the file" : "the files"}. Open Bid in the Pipeline to see the checklist` : ""}. You can add another, or close this window.`);
-      setV({ title: "", buyer: "", country: "Uganda", deadline: "", url: "", notes: "" }); setFiles([]);
+      setV({ title: "", buyer: "", country: "Uganda", deadline: "", url: "", notes: "" }); setFiles([]); setPhoto(null);
     } catch (x) {
       if (row) { onSaved(); setDone(""); setErr(`The tender was added to your Pipeline, but a file could not be uploaded (${x.message}). Open Bid on it to upload again.`); }
       else setErr(x.message);
@@ -136,8 +149,11 @@ function UploadTender({ onClose, onSaved }) {
             <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="hidden" onChange={(e) => { readPhoto(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
           <p className="text-xs text-gray-600">A photo, screenshot or PDF of a newspaper or website notice. The AI fills in the fields below; check them before you save.</p>
+          <label className="block text-sm text-gray-700">Or paste an email or text with the tender in it (for example a forwarded mailing-list email)
+            <textarea rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Paste here" className="mt-1 w-full border border-gray-300 rounded-md px-2.5 py-1.5 text-sm" /></label>
+          <Btn type="button" kind="secondary" disabled={reading || pasted.trim().length < 30} onClick={readPasted}>{reading ? "Reading..." : "Fill in from this text"}</Btn>
           {found && <div className="space-y-1"><div className="text-sm text-gray-700">That picture has {found.notices.length} notices. Pick one:</div>
-            {found.notices.map((n, i) => <button type="button" key={i} onClick={() => fillFrom(n)} className="block w-full text-left rounded-lg border bg-white px-3 py-2 text-sm hover:bg-yellow-50"><b>{n.title}</b><span className="text-gray-500"> &middot; {n.buyer}{n.closes_date ? ` · closes ${n.closes_date}` : ""}</span></button>)}</div>}
+            {found.notices.map((n, i) => <button type="button" key={i} onClick={() => (found.pick ? found.pick(n) : fillFrom(n))} className="block w-full text-left rounded-lg border bg-white px-3 py-2 text-sm hover:bg-yellow-50"><b>{n.title}</b><span className="text-gray-500"> &middot; {n.buyer}{n.closes_date ? ` · closes ${n.closes_date}` : ""}</span></button>)}</div>}
           <label className="flex items-start gap-2 text-sm text-gray-800"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} className="mt-1" />
             <span><b>List it for every company</b>: it appears in everyone's tender search (Buildsuite360 listings) until its deadline passes. Untick to keep it in your own Pipeline only.</span></label>
         </div>}
@@ -150,7 +166,7 @@ function UploadTender({ onClose, onSaved }) {
         </div>
         <Field label="Notes" value={v.notes} onChange={set("notes")} />
         <label className="block text-sm font-medium text-gray-700">Notice or bid documents (optional)
-          <input type="file" multiple accept=".pdf,.doc,.docx,.txt,application/pdf" onChange={(e) => setFiles([...e.target.files])} className="mt-1 block w-full text-sm" />
+          <input type="file" multiple accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png,.webp,application/pdf,image/*" onChange={(e) => setFiles([...e.target.files])} className="mt-1 block w-full text-sm" />
         </label>
         <div className="flex justify-end gap-2"><Btn kind="secondary" type="button" onClick={onClose}>Close</Btn><Btn disabled={busy || !v.title.trim()}>{busy ? "Adding..." : "Add to pipeline"}</Btn></div>
       </form>
@@ -226,9 +242,10 @@ function Search({ canWrite, onSaved }) {
   async function save(t) {
     try {
       const { pipeline_id, pipeline_status, ...notice } = t;
-      const row = await api("/api/tenders", { method: "POST", body: notice });
+      // Saving shows interest: the AI starts reading the notice at once, and its findings open here (closing date, security, how and where to get the documents).
+      const row = await api("/api/tenders", { method: "POST", body: { ...notice, status: "interested" } });
       setRes((r) => ({ ...r, items: r.items.map((x) => (x.external_id === t.external_id ? { ...x, pipeline_id: row.id, pipeline_status: row.status } : x)) }));
-      onSaved();
+      onSaved(); setBidOf(row);
     } catch (e) { setErr(e.message); }
   }
   const saveSearch = async () => {
@@ -244,11 +261,12 @@ function Search({ canWrite, onSaved }) {
   }, [sources.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const sourceName = (id) => sources.data?.find((s) => s.id === id)?.name || SITE_NAME[id] || id;
   // Buildsuite360's own team can turn any notice into a social media advert in one click
-  const [owner, setOwner] = useState(false), [advert, setAdvert] = useState(null), [uploading, setUploading] = useState(false), [listedN, setListedN] = useState(0);
+  const [owner, setOwner] = useState(false), [advert, setAdvert] = useState(null), [uploading, setUploading] = useState(false), [bidOf, setBidOf] = useState(null), [listedN, setListedN] = useState(0);
   useEffect(() => { setOwner(!!getUser()?.platform_team); }, []);
 
   return (
     <div className="space-y-4">
+      {bidOf && <BidPanel tender={bidOf} onClose={() => setBidOf(null)} onChanged={onSaved} />}
       {advert && <AdvertMaker notice={advert} onClose={() => setAdvert(null)} />}
       {uploading && <UploadTender onClose={() => { setUploading(false); setListedN((n) => n + 1); run(1); }} onSaved={onSaved} />}
       {canWrite && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-yellow-400 bg-yellow-50/50 p-3 text-sm">
@@ -261,11 +279,11 @@ function Search({ canWrite, onSaved }) {
         <form onSubmit={(e) => { e.preventDefault(); run(1); }} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
           <Field label="Keywords" value={f.q} onChange={(v) => setF({ ...f, q: v })} placeholder="e.g. water borehole" />
           <Select label="Country" value={f.country} blank="All countries" onChange={(v) => setF({ ...f, country: v })} options={COUNTRIES.map((c) => ({ v: c, l: c }))} />
-          <Select label="Source" value={f.source} blank={null} onChange={(v) => setF({ ...f, source: v })} options={(sources.data || []).map((s) => ({ v: s.id, l: s.name }))} />
+          {owner && <Select label="Source (team only)" value={f.source} blank={null} onChange={(v) => setF({ ...f, source: v })} options={(sources.data || []).map((s) => ({ v: s.id, l: s.name }))} />}
           <Btn disabled={busy}>{busy ? "Searching..." : "Search tenders"}</Btn>
         </form>
         <div className="mt-3 flex flex-wrap gap-2">{KEYWORDS.map((k) => <button key={k} onClick={() => { const n = { ...f, q: k }; setF(n); run(1, n); }} className="rounded-full border bg-gray-50 px-3 py-1 text-xs hover:bg-yellow-50">{k}</button>)}</div>
-        {source && <p className="mt-3 text-xs text-gray-500">{source.note}</p>}
+        {owner && source && <p className="mt-3 text-xs text-gray-500">{source.note}</p>}
       </Panel>
 
       {searches.data?.length > 0 && (
@@ -287,20 +305,20 @@ function Search({ canWrite, onSaved }) {
             <span>{res.items.length} shown of {res.total.toLocaleString()} matching notices{f.country ? ` in ${f.country}` : ""}{f.q ? ` for "${f.q}"` : ""}</span>
             {canWrite && <button onClick={saveSearch} className="text-blue-700 hover:underline">Save this search</button>}
           </div>
-          {res.failed?.length > 0 && <div className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3">Not included this time: {res.failed.map((x) => `${x.name} (${x.error})`).join("; ")}</div>}
+          {owner && res.failed?.length > 0 && <div className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3">Not included this time: {res.failed.map((x) => `${x.name} (${x.error})`).join("; ")}</div>}
           {!res.items.length ? <Empty>No notices matched. Try fewer keywords, another source, or “All countries”.</Empty> : res.items.map((t) => (
             <div key={t.external_id} className="bg-white border rounded-xl p-4 shadow-sm flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1 min-w-0 flex-1">
                 <div className="font-semibold text-gray-900">{t.title}</div>
-                <div className="text-sm text-gray-600"><span className="mr-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-700">{sourceName(t.source)}</span>{[t.buyer, t.country, t.type].filter(Boolean).join(" · ")}</div>
+                <div className="text-sm text-gray-600">{owner && <span className="mr-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-700">{sourceName(t.source)}</span>}{[t.buyer, t.country, t.type].filter(Boolean).join(" · ")}</div>
                 <div className="text-sm text-gray-500">{t.published && `Published ${t.published} · `}<Deadline date={t.deadline} /></div>
                 {t.description && <div className="text-xs text-gray-500">{t.description}</div>}
               </div>
               <div className="flex gap-2 items-center">
-                {t.url && <a href={safeHref(t.url)} target="_blank" rel="noreferrer" className="rounded-md border px-3 py-1.5 text-sm hover:bg-gray-50">View notice &#8599;</a>}
+                {owner && t.url && <a href={safeHref(t.url)} target="_blank" rel="noreferrer" className="rounded-md border px-3 py-1.5 text-sm hover:bg-gray-50">View notice &#8599;</a>}
                 {owner && <button onClick={() => setAdvert(tenderToNotice(t, sourceName(t.source)))} className="rounded-md border border-yellow-400 bg-yellow-50 px-3 py-1.5 text-sm font-medium hover:bg-yellow-100">Make advert</button>}
                 {t.pipeline_id ? <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_TONE[t.pipeline_status]}`}>In pipeline: {t.pipeline_status}</span>
-                  : canWrite && <Btn onClick={() => save(t)}>Save to pipeline</Btn>}
+                  : canWrite && <Btn onClick={() => save(t)}>Add to pipeline</Btn>}
               </div>
             </div>
           ))}
@@ -308,7 +326,7 @@ function Search({ canWrite, onSaved }) {
         </div>
       )}
 
-      <OtherSources canWrite={canWrite} onSaved={onSaved} />
+      {owner && <OtherSources canWrite={canWrite} onSaved={onSaved} />}
     </div>
   );
 }
@@ -392,11 +410,11 @@ function Pipeline({ canWrite, canAssign, refreshKey, bump, openBidId }) {
   const byTender = {}; for (const t of tasks.data || []) (byTender[t.tender] ||= []).push(t);
   const fields = TENDER_FIELDS;
   const columns = [
-    { key: "title", label: "Tender", render: (r) => (<><div>{r.url ? <a href={safeHref(r.url)} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{r.title}</a> : <b>{r.title}</b>}</div>
+    { key: "title", label: "Tender", render: (r) => (<><div><button onClick={() => setBidOf(r)} className="text-left font-medium text-blue-700 hover:underline">{r.title}</button></div>
       <button onClick={() => setBidOf(r)} className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-yellow-700 hover:underline">Bid: checklist and documents <AiPill status={r.ai_status} /></button>
       {(byTender[r.id] || []).map((t) => <div key={t.id} className="text-xs text-gray-500">&rarr; {t.assignee_name || t.assignee_email}: {t.title} <span className="rounded bg-gray-100 px-1">{t.status}</span></div>)}</>), csv: (r) => r.title },
     { key: "buyer", label: "Buyer" }, { key: "country", label: "Country" },
-    { key: "source", label: "Source", render: (r) => <span className="text-xs text-gray-600">{SITE_NAME[r.source] || r.source || "Added by hand"}</span>, csv: (r) => SITE_NAME[r.source] || r.source || "" },
+    ...(getUser()?.platform_team ? [{ key: "source", label: "Source", render: (r) => <span className="text-xs text-gray-600">{SITE_NAME[r.source] || r.source || "Added by hand"}</span>, csv: (r) => SITE_NAME[r.source] || r.source || "" }] : []),
     { key: "value", label: "Value", align: "right", render: (r) => fmtMoney(r.value, r.currency), csv: (r) => (r.value == null ? "" : `${r.currency} ${r.value}`) },
     { key: "deadline", label: "Deadline", render: (r) => <Deadline date={r.deadline} />, csv: (r) => r.deadline },
     { key: "status", label: "Status", render: (r) => canWrite
