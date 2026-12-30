@@ -5,7 +5,7 @@ import MusicPlayer from "./MusicPlayer";
 import Brand from "./Brand";
 import { getUser, signOut, useOrg } from "../lib/pm";
 
-const LINKS = [];
+const LINKS = [["/tour", "Take a tour"]];
 
 export default function SiteNav() {
   const { pathname } = useRouter();
