@@ -101,7 +101,15 @@ export default function Boq() {
     setMsg({ kind: "ok", text: `Saved ${res.saved} rows. Open a finished job and press "Rebuild with current rates".` });
   });
 
-  if (authed === null) return null;
+  if (authed === null) {
+    // Shown while we find out if you are signed in, and to search engines, which never sign in.
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20 text-center">
+        <h1 className="text-3xl font-bold">BOQ Extraction</h1>
+        <p className="mt-3 text-gray-600">Upload a drawing set as a PDF and get a priced bill of quantities in Excel. Sign in to use it.</p>
+      </div>
+    );
+  }
   if (!authed) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center">

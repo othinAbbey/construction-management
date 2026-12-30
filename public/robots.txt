@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /pm/
+Disallow: /projects/
+
+Sitemap: https://buildsuite360.org/sitemap.xml

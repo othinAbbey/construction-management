@@ -1,11 +1,9 @@
-import Head from "next/head";
 import { longDate, useLegal } from "../lib/legal";
 
 /** The layout and small building blocks the legal pages share: plain, readable, built for long text. */
 export function LegalPage({ title, version, intro, sections, children }) {
   return (
     <div className="bg-white">
-      <Head><title>{`${title} · Buildsuite360`}</title></Head>
       <div className="mx-auto max-w-3xl px-4 py-12">
         <p className="text-sm font-medium text-gray-500">Legal</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-gray-900">{title}</h1>

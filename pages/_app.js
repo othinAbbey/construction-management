@@ -5,7 +5,7 @@ import { useRouter } from "next/router";
 import SiteNav from "../components/SiteNav";
 import SiteFooter from "../components/SiteFooter";
 import CookieNotice from "../components/CookieNotice";
-import { PRODUCT } from "../lib/pm";
+import Seo from "../components/Seo";
 import { startAnalytics } from "../lib/analytics";
 import { installErrorReporting } from "../lib/errorReport";
 
@@ -16,9 +16,7 @@ export default function App({ Component, pageProps }) {
   return (
     <div className="flex flex-col min-h-screen overflow-x-hidden bg-gray-50 text-gray-800">
       <Head>
-        <title>{PRODUCT}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="description" content="Project management, BOQ extraction and material sourcing for construction companies." />
         <link rel="icon" href="/favicon.ico" />
         {/* Installable on a phone home screen (iPhone: Share, Add to Home Screen). The Site Updates page replaces the manifest with its own (same key). */}
         <link rel="manifest" href="/app.webmanifest" key="manifest" />
@@ -28,6 +26,7 @@ export default function App({ Component, pageProps }) {
         <meta name="apple-mobile-web-app-title" content="Buildsuite360" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
       </Head>
+      <Seo />
       {!Component.bare && <SiteNav />}
       <main className="flex-1"><Component {...pageProps} /></main>
       {!Component.bare && <SiteFooter />}

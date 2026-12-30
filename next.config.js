@@ -32,6 +32,9 @@ const nextConfig = {
         ].join("; ") },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
       ] },
+      // Search engines are told, in the response itself, never to list the signed-in app or project pages.
+      { source: "/pm/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      { source: "/projects/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       // The signed-in screens hold no data themselves (it comes from the API after sign-in), but they are never stored by shared caches or kept by the browser.
       { source: "/pm/:path*", headers: [{ key: "Cache-Control", value: "private, no-cache, no-store, max-age=0, must-revalidate" }] },
       // Build files have a hash in their name and never change: cache them for a year.
