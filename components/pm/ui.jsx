@@ -18,7 +18,7 @@ const NAV = [
     ["/pm/calculator", "Quantity Calculator", "catalog:read"], ["/pm/contribute", "Suggest Additions", "catalog:propose"]]],
   ["Estimating & business", [["/pm/boq", "BOQ Extraction", "boq:use"], ["/pm/tenders", "Tenders", "tenders:read"], ["/pm/company-documents", "Company Documents", "tenders:read"], ["/pm/company-tasks", "Company Tasks", "tasks:oversee"]]],
   ["Marketplace (all companies)", [["/pm/subcontracts", "Subcontracts", "market:read"]]],
-  ["Buildsuite360 team", [["/pm/social", "Adverts & Social Posts", null, "platform"]]],
+  ["Buildsuite360 team", [["/pm/social", "Adverts & Social Posts", null, "platform"], ["/pm/analytics", "Analytics", null, "platform"]]],
   ["Administration", [["/pm/approvals", "Approvals", "proposals:review"], ["/pm/audit", "Audit Trail", "audit:read"], 
     ["/pm/company", "Company Settings", "users:manage"], ["/pm/roles", "Roles & Access", "roles:manage"], ["/pm/team", "Team & Security"], ["/pm/billing", "Plan & Billing", "billing:read"]]],
 ];
@@ -125,7 +125,7 @@ export const Panel = ({ title, children, className = "" }) => (
 const inputCls = "mt-1 w-full border border-gray-300 rounded-md px-2.5 py-1.5 text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-yellow-400";
 export const Select = ({ label, value, onChange, options, required, blank = "-" }) => (
   <label className="text-sm text-gray-600">{label}
-    <select className={inputCls} value={value} required={required} onChange={(e) => onChange(e.target.value)}>
+    <select className={`${inputCls} min-w-[9rem]`} value={value} required={required} onChange={(e) => onChange(e.target.value)}>
       {blank !== null && <option value="">{blank}</option>}
       {options.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
     </select>

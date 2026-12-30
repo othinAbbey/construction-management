@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import PasswordField from "../../components/pm/PasswordField";
 import { api, startSession } from "../../lib/pm";
 import { safeNext } from "../../lib/safe";
+import { trackEvent } from "../../lib/analytics";
 
 export default function Login() {
   const [signup, setSignup] = useState(false);
@@ -18,6 +19,7 @@ export default function Login() {
     try {
       const r = await api(isNew ? "/api/auth/register" : "/api/auth/login", { method: "POST", auth: false, body: f });
       startSession(r);
+      if (isNew) await trackEvent("sign_up");                                  // a fixed event with no details, and only if the visitor allowed visit statistics
       if (r.deletion_cancelled) { try { sessionStorage.setItem("bs_flash", "Welcome back. Your account deletion has been cancelled."); } catch { /* fine */ } }
       const next = new URLSearchParams(window.location.search).get("next");
       window.location.href = safeNext(next);
@@ -52,7 +54,7 @@ export default function Login() {
           </div>
         )}
         <button disabled={busy} className="w-full bg-yellow-500 hover:bg-yellow-400 disabled:opacity-50 text-black font-semibold rounded-md py-2.5">{busy ? "Please wait..." : isNew ? "Create account" : "Sign in"}</button>
-        {!isNew && <div className="text-sm text-center"><Link href="/pm/reset" className="text-gray-600 hover:text-black underline">Forgot your password?</Link></div>}
+        {!isNew && <div className="text-sm text-center"><Link href="/pm/reset" className="inline-block py-2 text-gray-600 hover:text-black underline">Forgot your password?</Link></div>}
         {<div className="text-sm text-center text-gray-600">{signup ? "Already have an account?" : "New here?"} <button type="button" onClick={() => { setSignup(!signup); setErr(""); }} className="underline font-medium">{signup ? "Sign in" : "Create an account"}</button></div>}
       </form>
     </div>

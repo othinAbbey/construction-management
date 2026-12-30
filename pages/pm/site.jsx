@@ -162,7 +162,7 @@ export default function Site() {
         <div><h1 className="text-xl font-extrabold text-gray-900">Site Updates</h1>{user?.organization?.name && <div className="text-xs text-gray-500">{user.organization.name}</div>}</div>
         <div className="flex flex-col items-end gap-1">
           <span className={`rounded-full px-3 py-1 text-xs font-bold ${online ? "bg-green-100 text-green-800" : "bg-gray-800 text-white"}`}>{online ? "Online" : "Offline"}</span>
-          <a href="/pm" className="text-xs text-gray-500 underline">Full app</a>
+          <a href="/pm" className="inline-block py-2 text-xs text-gray-500 underline">Full app</a>
         </div>
       </header>
 

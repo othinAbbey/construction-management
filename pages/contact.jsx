@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api } from "../lib/pm";
+import { trackEvent } from "../lib/analytics";
 
 export default function Contact() {
   const [form, setForm] = useState({
@@ -25,6 +26,7 @@ export default function Contact() {
     setStatus({ kind: "", text: "" });
     try {
       await api("/api/contact", { method: "POST", auth: false, body: form });
+      trackEvent("contact_submit");
       setStatus({ kind: "ok", text: "Thank you. Your message has been received and we will reply soon." });
       setForm({ name: "", email: "", phone: "", message: "", website: "" });
     } catch (err) {

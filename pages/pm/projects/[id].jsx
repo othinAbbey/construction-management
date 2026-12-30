@@ -31,7 +31,7 @@ export default function ProjectHub() {
 
   return (
     <Shell title={s?.project.name || "Project"} error={err}
-      actions={<><Link href="/pm/projects" className="text-sm text-gray-600 hover:text-black self-center">&larr; All projects</Link>{s && <Health level={s.health} />}{tab === "overview" && s && <Btn kind="secondary" onClick={() => window.print()}>Print</Btn>}</>}>
+      actions={<><Link href="/pm/projects" className="py-2 text-sm text-gray-600 hover:text-black self-center">&larr; All projects</Link>{s && <Health level={s.health} />}{tab === "overview" && s && <Btn kind="secondary" onClick={() => window.print()}>Print</Btn>}</>}>
       <div className="flex gap-1 border-b overflow-x-auto print:hidden">
         {TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`px-4 py-2 text-sm font-medium -mb-px border-b-2 whitespace-nowrap ${tab === k ? "border-yellow-500 text-black" : "border-transparent text-gray-500 hover:text-black"}`}>{l}</button>)}
       </div>

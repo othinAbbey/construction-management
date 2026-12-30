@@ -203,7 +203,7 @@ function OtherSources({ canWrite, onSaved }) {
       <ul className="mt-3 divide-y">
         {sites.map((x) => (
           <li key={x.id} className="py-2 flex flex-wrap items-center gap-2">
-            <a href={safeHref(x.url)} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{x.name} &#8599;</a>
+            <a href={safeHref(x.url)} target="_blank" rel="noreferrer" className="inline-block py-2 font-medium text-blue-700 hover:underline">{x.name} &#8599;</a>
             {!x.free && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">paid</span>}
             <span className="text-xs text-gray-500 flex-1 min-w-[12rem]">{x.note}</span>
             {canWrite && <button onClick={() => setAdding(x)} className="text-xs font-semibold text-yellow-700 hover:underline">Add</button>}

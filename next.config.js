@@ -1,6 +1,14 @@
 /** @type {import('next').NextConfig} */
 const API = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8100").replace(/\/+$/, "");
 const prod = process.env.NODE_ENV === "production";
+// Outside analytics tools (lib/analytics.js): each is allowed to load and send ONLY if its setting is present, and only its own addresses.
+const has = (v) => !!(v && String(v).trim());
+const tool = { script: [], connect: [] };
+if (has(process.env.NEXT_PUBLIC_GA_ID)) { tool.script.push("https://www.googletagmanager.com"); tool.connect.push("https://www.googletagmanager.com", "https://*.google-analytics.com", "https://*.analytics.google.com"); }
+if (has(process.env.NEXT_PUBLIC_POSTHOG_KEY)) {
+  const host = String(process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com").trim().replace(/\/+$/, "");
+  if (/^https:\/\/[a-z0-9.-]+(:\d{2,5})?$/i.test(host)) { tool.script.push(host.replace(".i.posthog.com", "-assets.i.posthog.com")); tool.connect.push(host); }
+}
 
 const nextConfig = {
   poweredByHeader: false,                 // no "X-Powered-By: Next.js" when the site is run with `next start`
@@ -17,9 +25,9 @@ const nextConfig = {
         { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
         { key: "Content-Security-Policy", value: [
-          "default-src 'self'", `script-src 'self' 'unsafe-inline'${prod ? "" : " 'unsafe-eval'"}`, "style-src 'self' 'unsafe-inline'",
+          "default-src 'self'", `script-src 'self' 'unsafe-inline'${prod ? "" : " 'unsafe-eval'"}${tool.script.length ? ` ${tool.script.join(" ")}` : ""}`, "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob: https:", "media-src 'self' blob: data: https:", "font-src 'self' data:",
-          `connect-src 'self' ${API}`,
+          `connect-src 'self' ${API}${tool.connect.length ? ` ${tool.connect.join(" ")}` : ""}`,
           "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'", ...(prod && API.startsWith("https://") ? ["upgrade-insecure-requests"] : [])    // only when the API is on https: a local test API on http must keep working,
         ].join("; ") },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },

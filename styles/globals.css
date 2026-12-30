@@ -7,3 +7,38 @@ body {
   padding: 0;
   overflow-x: hidden;
 }
+
+/* ---- Phones and tablets ----------------------------------------------------------------------------------------
+   Only for touch screens and narrow windows, so the desktop layout is unchanged. */
+
+/* Comfortable touch targets: at least 44 px tall (Apple and Google's guidance). Links inside a sentence stay as they are. */
+@media (pointer: coarse) {
+  button, select, summary, [role="button"], textarea,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="file"]) { min-height: 44px; }
+  button, [role="button"] { min-width: 44px; }
+  a.block, a.inline-block, a.flex, a.inline-flex, nav a, th a, td > a:only-child { min-height: 44px; display: inline-flex; align-items: center; }
+  a.block, a.flex, nav a { display: flex; }
+  input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
+}
+
+/* Small print is raised to 12 px on phones, and form fields to 16 px: below that iPhones zoom the page in when you tap a field. */
+@media (max-width: 767px) {
+  .text-\[10px\], .text-\[11px\] { font-size: 12px; line-height: 1.35; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea { font-size: 16px; }
+  /* long words, links and reference numbers wrap instead of pushing the page sideways */
+  p, li, h1, h2, h3 { overflow-wrap: anywhere; }
+  button, a, summary, th, label { overflow-wrap: normal; }
+  table { max-width: 100%; }
+}
+
+/* Phones with a notch or a rounded screen (and the installed app): keep content out from under the notch, the home bar and the edges. */
+@supports (padding: env(safe-area-inset-top)) {
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+}
+
+/* On phones the assistant button shrinks to its icon, sits clear of the home bar, and the page leaves room under it so it never covers the last lines. */
+@media (max-width: 767px) {
+  .assistant-fab { right: 14px !important; bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important; padding: 14px !important; }
+  .assistant-fab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 72px); }
+}

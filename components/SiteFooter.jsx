@@ -12,20 +12,20 @@ export default function SiteFooter() {
         </div>
         <div className="text-sm space-y-2">
           <div className="text-white font-semibold">Tools</div>
-          <div><Link href="/pm/boq" className="hover:text-yellow-400">BOQ extraction</Link></div>
-          <div><Link href="/pm" className="hover:text-yellow-400">Project manager</Link></div>
-          <div><Link href="/pm/sourcing" className="hover:text-yellow-400">Material sourcing</Link></div>
-          <div><Link href="/pm/subcontracts" className="hover:text-yellow-400">Subcontracts marketplace</Link></div>
-          <div><Link href="/pm/calculator" className="hover:text-yellow-400">Quantity calculator</Link></div>
+          <div><Link href="/pm/boq" className="inline-block py-2 hover:text-yellow-400">BOQ extraction</Link></div>
+          <div><Link href="/pm" className="inline-block py-2 hover:text-yellow-400">Project manager</Link></div>
+          <div><Link href="/pm/sourcing" className="inline-block py-2 hover:text-yellow-400">Material sourcing</Link></div>
+          <div><Link href="/pm/subcontracts" className="inline-block py-2 hover:text-yellow-400">Subcontracts marketplace</Link></div>
+          <div><Link href="/pm/calculator" className="inline-block py-2 hover:text-yellow-400">Quantity calculator</Link></div>
         </div>
         <div className="text-sm space-y-2">
           <div className="text-white font-semibold">Legal</div>
-          <div><Link href="/legal/terms" className="hover:text-yellow-400">Terms of Service</Link></div>
-          <div><Link href="/legal/privacy" className="hover:text-yellow-400">Privacy Policy</Link></div>
-          <div><Link href="/legal/cookies" className="hover:text-yellow-400">Cookie Policy</Link></div>
-          <div><Link href="/pricing" className="hover:text-yellow-400">Plans and subscription terms</Link></div>
-          <div><Link href="/contact" className="hover:text-yellow-400">Contact</Link></div>
-          <div><button type="button" onClick={() => window.dispatchEvent(new Event("bs:cookie-settings"))} className="hover:text-yellow-400">Cookie settings</button></div>
+          <div><Link href="/legal/terms" className="inline-block py-2 hover:text-yellow-400">Terms of Service</Link></div>
+          <div><Link href="/legal/privacy" className="inline-block py-2 hover:text-yellow-400">Privacy Policy</Link></div>
+          <div><Link href="/legal/cookies" className="inline-block py-2 hover:text-yellow-400">Cookie Policy</Link></div>
+          <div><Link href="/pricing" className="inline-block py-2 hover:text-yellow-400">Plans and subscription terms</Link></div>
+          <div><Link href="/contact" className="inline-block py-2 hover:text-yellow-400">Contact</Link></div>
+          <div><button type="button" onClick={() => window.dispatchEvent(new Event("bs:cookie-settings"))} className="inline-block py-2 hover:text-yellow-400">Cookie settings</button></div>
         </div>
       </div>
       <div className="border-t border-white/10 py-4 text-center text-xs">&copy; {new Date().getFullYear()} {org?.name || PRODUCT}. All rights reserved.</div>

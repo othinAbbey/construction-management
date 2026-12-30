@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { FPS, H, W, drawFrame, duration, renderVideo, slidesOf, starts } from "../../lib/socialVideo";
 import { MUSIC_STYLES, decodeParts, mixAdvert, renderMusic } from "../../lib/socialMusic";
 import { api } from "../../lib/pm";
+import { sendToTikTok, tiktokResult } from "./TikTok";
 
 /**
  * One-click adverts for the Buildsuite360 team: a portrait video (TikTok / WhatsApp Status) about one tender or notice,
@@ -240,7 +241,7 @@ const Input = ({ label, value, onChange, max = 120, area }) => (
 );
 
 /** The advert maker, as an overlay. `notice` is the fields from tenderToNotice or the notice reader. */
-export default function AdvertMaker({ notice, caption, onClose }) {
+export default function AdvertMaker({ notice, caption, tt, onClose }) {
   const [a, setA] = useState(() => noticeToAdvert(notice, caption));
   const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0), [msg, setMsg] = useState(""), [err, setErr] = useState("");
   const [music, setMusic] = useState("upbeat");
@@ -258,12 +259,17 @@ export default function AdvertMaker({ notice, caption, onClose }) {
   const closed = a.closes && daysLeft(a.closes) < 0;
   const name = (a.headline || "advert").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
 
-  async function download() {
-    setErr(""); setMsg(""); setBusy(true); setProgress(0);
+  async function download(to = "save") {
+    setErr(""); setMsg(""); setBusy(to === "tiktok" ? "tiktok" : true); setProgress(0);
     try {
       const track = useVoice ? mixed : music === "none" ? null : audio || await renderMusic(duration(post), music);
       if (useVoice && !track) throw new Error("the voice is still being mixed; try again in a moment");
       const { blob, ext, audioNote } = await renderVideo(post, { onProgress: setProgress, audio: track });
+      if (to === "tiktok") {                       // to the team's TikTok inbox as a draft: a person adds the caption and posts it in the TikTok app
+        setProgress(1);
+        try { setMsg(tiktokResult(await sendToTikTok(blob, `buildsuite360-${name}.${ext}`, null))); tt?.reload(); } catch (e) { setErr(e.message); }
+        return;
+      }
       const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `buildsuite360-${name}.${ext}`; link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       setMsg(audioMessage(ext, audioNote));
@@ -323,7 +329,8 @@ export default function AdvertMaker({ notice, caption, onClose }) {
             <Input label="Caption" value={a.caption} onChange={set("caption")} max={600} area />
             <Input label="Hashtags" value={a.hashtags} onChange={set("hashtags")} max={300} />
             <div className="flex flex-wrap gap-2 pt-1">
-              <button onClick={download} disabled={busy} className="rounded-lg bg-yellow-500 px-4 py-2 text-sm font-semibold text-black disabled:opacity-60">{busy ? `Making the video... ${Math.round(progress * 100)}%` : "Download MP4"}</button>
+              <button onClick={() => download()} disabled={!!busy} className="rounded-lg bg-yellow-500 px-4 py-2 text-sm font-semibold text-black disabled:opacity-60">{busy === true ? `Making the video... ${Math.round(progress * 100)}%` : "Download MP4"}</button>
+              {tt?.status?.connected && <button onClick={() => download("tiktok")} disabled={!!busy} className="rounded-lg border border-yellow-600 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-60">{busy === "tiktok" ? (progress < 1 ? `Making the video... ${Math.round(progress * 100)}%` : "Sending to TikTok...") : "Send to TikTok (draft)"}</button>}
               <button onClick={copy} disabled={busy} className="rounded-lg border px-4 py-2 text-sm font-semibold">Copy caption</button>
             </div>
           </div>

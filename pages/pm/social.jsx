@@ -5,6 +5,7 @@ import AdvertMaker, { MusicPicker, Preview, VoicePanel, audioMessage, postVoiceL
 import { decodeParts, mixAdvert, renderMusic } from "../../lib/socialMusic";
 import { duration, renderVideo } from "../../lib/socialVideo";
 import { safeHref } from "../../lib/safe";
+import { TikTokPanel, sendToTikTok, tiktokResult, useTikTok } from "../../components/pm/TikTok";
 
 const STATUS = { draft: ["Draft", "bg-gray-100 text-gray-700"], approved: ["Approved", "bg-blue-100 text-blue-800"], posted: ["Posted", "bg-green-100 text-green-800"], skipped: ["Skipped", "bg-yellow-100 text-yellow-800"] };
 const KIND = { tender: "Tender", subcontract: "Subcontract", availability: "Team available" };
@@ -51,7 +52,7 @@ async function shrinkPhoto(file) {
 const BLANK ={ notice_type: "Tender", method: null, title: "", buyer: "", reference: null, place: null, summary: null, fee: null, funded_by: null, how_to_apply: null, closes_date: null, closes_time: null, website: null };
 
 /** One-click adverts: from a photo or screenshot of a notice (the AI reads it), or filled in by hand. */
-function MakeAdvert() {
+function MakeAdvert({ tt }) {
   const [open, setOpen] = useState(null), [found, setFound] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   async function read(file) {
     if (!file) return;
@@ -76,7 +77,7 @@ function MakeAdvert() {
       {found && <div className="space-y-1"><div className="text-sm text-gray-700">That picture has {found.notices.length} notices. Pick one:</div>
         {found.notices.map((n, i) => <button key={i} onClick={() => setOpen({ notice: n, caption: i === 0 ? found.caption : "" })} className="block w-full text-left rounded-lg border px-3 py-2 text-sm hover:bg-yellow-50"><b>{n.title}</b><span className="text-gray-500"> · {n.buyer}{n.closes_date ? ` · closes ${n.closes_date}` : ""}</span></button>)}
       </div>}
-      {open && <AdvertMaker notice={open.notice} caption={open.caption} onClose={() => setOpen(null)} />}
+      {open && <AdvertMaker notice={open.notice} caption={open.caption} tt={tt} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -87,6 +88,7 @@ function MakeAdvert() {
  */
 export default function SocialPosts() {
   const { data: posts, error, reload } = useApi("/api/social/posts");
+  const tt = useTikTok();
   const [openId, setOpenId] = useState(null);
   const post = useMemo(() => (posts || []).find((p) => p.id === openId) || posts?.[0] || null, [posts, openId]);
   const [edit, setEdit] = useState(null);
@@ -113,11 +115,18 @@ export default function SocialPosts() {
   const act = (path, body, done) => run(path, () => api(`/api/social/posts/${post.id}/${path}`, { method: "POST", body }), done);
   const setItems = (items) => setEdit((e) => ({ ...e, items }));
 
-  async function download() {
-    setErr(""); setBusy("video"); setProgress(0);
+  /** Makes the day's video; "save" downloads it, "tiktok" sends it to the TikTok inbox as a draft. */
+  async function download(to = "save") {
+    setErr(""); setMsg(""); setBusy(to === "tiktok" ? "tiktok" : "video"); setProgress(0);
     try {
       if (vs.use && !mixed) throw new Error("the voice is still being mixed; try again in a moment");
       const { blob, ext, audioNote } = await renderVideo(timed, { onProgress: setProgress, audio: vs.use ? mixed : music === "none" ? null : audio || await renderMusic(duration(timed), music) });
+      if (to === "tiktok") {
+        setProgress(1);
+        try { setMsg(tiktokResult(await sendToTikTok(blob, `buildsuite360-tenders-${post.day}.${ext}`, post.id))); await tt.reload(); }
+        catch (e) { setErr(e.message); }
+        return;
+      }
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `buildsuite360-tenders-${post.day}.${ext}`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       setMsg(audioMessage(ext, audioNote));
@@ -157,7 +166,8 @@ export default function SocialPosts() {
       {err && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{err}</div>}
       {msg && <div className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg p-3">{msg}</div>}
 
-      <MakeAdvert />
+      <TikTokPanel tt={tt} />
+      <MakeAdvert tt={tt} />
       <h2 className="text-lg font-semibold text-gray-900 pt-2">Daily post</h2>
 
       {!posts ? <p className="text-sm text-gray-500">Loading...</p> : !post ? (
@@ -177,7 +187,8 @@ export default function SocialPosts() {
             <div className="space-y-4 min-w-0">
               <div className="flex flex-wrap gap-2">
                 {post.status === "draft" && <Btn disabled={!!busy || dirty} onClick={() => act("approve", null, "Approved. Download the video and post it.")} title={dirty ? "Save your changes first" : ""}>Approve</Btn>}
-                {(post.status === "approved" || post.status === "posted") && <Btn disabled={!!busy || dirty} onClick={download}>{busy === "video" ? `Making the video... ${Math.round(progress * 100)}%` : "Download MP4"}</Btn>}
+                {(post.status === "approved" || post.status === "posted") && <Btn disabled={!!busy || dirty} onClick={() => download()}>{busy === "video" ? `Making the video... ${Math.round(progress * 100)}%` : "Download MP4"}</Btn>}
+                {(post.status === "approved" || post.status === "posted") && tt.status?.connected && <Btn kind="secondary" disabled={!!busy || dirty} onClick={() => download("tiktok")}>{busy === "tiktok" ? (progress < 1 ? `Making the video... ${Math.round(progress * 100)}%` : "Sending to TikTok...") : "Send to TikTok (draft)"}</Btn>}
                 {(post.status === "approved" || post.status === "posted") && edit?.items.length > 1 && <Btn kind="secondary" disabled={!!busy || dirty} onClick={downloadEach}>{busy === "each" ? `Making the videos... ${Math.round(progress * 100)}%` : `Download one video per tender (${edit.items.length})`}</Btn>}
                 {editable && <Btn kind="secondary" disabled={!!busy} onClick={copyCaption}>Copy caption</Btn>}
                 {dirty && <Btn disabled={!!busy} onClick={save}>{busy === "save" ? "Saving..." : post.status === "approved" ? "Save (back to draft)" : "Save changes"}</Btn>}
