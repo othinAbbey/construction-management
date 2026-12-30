@@ -26,6 +26,7 @@ export default function Home() {
               : <>
                   <Link href="/pm/login?signup=1" className="rounded-md bg-yellow-500 px-6 py-3 font-semibold text-black hover:bg-yellow-400 transition">Create your company account</Link>
                   <Link href="/tour" className="rounded-md border border-white/40 px-6 py-3 font-semibold hover:border-yellow-400 hover:text-yellow-400 transition">Take a tour</Link>
+                  <Link href="/features" className="rounded-md border border-white/40 px-6 py-3 font-semibold hover:border-yellow-400 hover:text-yellow-400 transition">See all features</Link>
                   <Link href="/pm/login" className="rounded-md border border-white/40 px-6 py-3 font-semibold hover:border-yellow-400 hover:text-yellow-400 transition">Sign in</Link>
                 </>}
           </div>

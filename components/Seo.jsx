@@ -7,7 +7,8 @@ import { BING_VERIFICATION, GOOGLE_VERIFICATION, OG_IMAGE, SITE_NAME, absolute, 
  * description from lib/seo-pages.json; the signed-in areas and error pages are marked "noindex". A page can still add its own <Head>.
  */
 export default function Seo() {
-  const { pathname } = useRouter();
+  const { pathname: route, asPath } = useRouter();
+  const pathname = route.includes("[") ? asPath.split(/[?#]/)[0].replace(/\/$/, "") || "/" : route;      // a feature page: its real address
   if (isPrivatePath(pathname)) return (
     <Head>
       <title>{SITE_NAME}</title>

@@ -5,7 +5,7 @@ import MusicPlayer from "./MusicPlayer";
 import Brand from "./Brand";
 import { getUser, signOut, useOrg } from "../lib/pm";
 
-const LINKS = [["/tour", "Take a tour"]];
+const LINKS = [["/features", "Features"], ["/tour", "Tour"]];
 
 export default function SiteNav() {
   const { pathname } = useRouter();
@@ -24,7 +24,7 @@ export default function SiteNav() {
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 px-4 py-3">
         <Link href={user ? "/pm" : "/"} className="shrink-0 min-w-0"><Brand org={user ? org : null} sub={user ? "Project workspace" : "Projects • Estimating • Sourcing"} /></Link>
 
-        <nav className="hidden lg:flex items-center gap-6">
+        <nav className="hidden xl:flex items-center gap-6">
           {LINKS.map(([h, t]) => link(h, t))}
           <span className="h-5 w-px bg-white/20" />
           {link("/pm", "Project Management and Tendering")}
@@ -38,11 +38,11 @@ export default function SiteNav() {
         </nav>
 
         <button onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}
-          className="lg:hidden text-white border border-yellow-500 px-3 py-1 rounded-md hover:bg-yellow-500 hover:text-black transition">{open ? "Close" : "Menu"}</button>
+          className="xl:hidden text-white border border-yellow-500 px-3 py-1 rounded-md hover:bg-yellow-500 hover:text-black transition">{open ? "Close" : "Menu"}</button>
       </div>
 
       {open && (
-        <nav className="lg:hidden bg-black border-t border-yellow-500/30 px-4 py-3 flex flex-col gap-3">
+        <nav className="xl:hidden bg-black border-t border-yellow-500/30 px-4 py-3 flex flex-col gap-3">
           {LINKS.map(([h, t]) => link(h, t, "py-1"))}
           {link("/pm", "Project Manager", "py-1")}
           {link("/pm/sourcing", "Material Sourcing", "py-1")}
