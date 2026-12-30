@@ -30,7 +30,8 @@ export default function Privacy() {
       <UL>
         <li><b>An activity record</b> of who did what and when in a workspace (for example &ldquo;added a cost&rdquo;, &ldquo;signed in&rdquo;). It helps companies see what happened and helps us keep the service secure.</li>
         <li><b>Technical records</b> kept by our hosting provider, such as your network (IP) address and the pages or requests made, for security and to keep the service running.</li>
-        <li><b>Information stored in your browser or phone</b> to make the service work. See our <Link href="/legal/cookies" className="underline">Cookie Policy</Link>. We do not use advertising or tracking cookies.</li>
+        <li><b>Information stored in your browser or phone</b> to make the service work. See our <Link href="/legal/cookies" className="underline">Cookie Policy</Link>. We do not use advertising cookies.</li>
+        <li><b>Usage analytics, only if you allow it:</b> pages visited, clicks, errors, recordings of how pages are used, and device and browser details.</li>
       </UL>
       <P><b>From public sources:</b> tender notices published by organisations such as the World Bank, the African Development Bank, UNDP and Uganda&apos;s government procurement portal. These are about organisations and projects, though a notice can name a contact person.</P>
 
@@ -41,6 +42,7 @@ export default function Privacy() {
         ["Send codes to verify your email and phone, and service messages such as security and billing notices", "To carry out our agreement with you"],
         ["Send reminders you set, deadline reminders for bids you are working on", "To carry out our agreement with you, and your settings"],
         ["Email you about new subcontracts or subcontractors, and text you reminders", "Your consent. These are off until you switch them on, and you can switch them off at any time"],
+        ["Understand how the service is used and fix errors (analytics)", "Your consent. It is off until you allow it, and you can switch it off under Cookie settings"],
         ["Answer a message you send us", "Our legitimate interest in replying to you, and your request"],
         ["Meet legal duties, and respond to lawful requests from authorities", "Our legal obligations"],
       ]} />
@@ -60,6 +62,7 @@ export default function Privacy() {
       <Table head={["Provider", "What it does for us", "Where"]} rows={[
         ["Render", "Hosting and our database", "United States"],
         ["Anthropic", "AI features (section 4)", "United States"],
+        ["PostHog", "Usage analytics and error reports, only if you allow it", "European Union"],
         ["Resend", "Sending email (verification, reminders, notices)", "United States"],
         ["Africa's Talking", "Sending text messages (verification codes, reminders you chose)", "Kenya / Uganda region"],
         ["Microsoft Azure", "Turning advert text into speech, for our own marketing videos", "South Africa"],

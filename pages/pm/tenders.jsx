@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import posthog from "posthog-js";
 import DataTable from "../../components/pm/DataTable";
 import EditDialog from "../../components/pm/EditDialog";
 import { Btn, Card, Empty, Field, Form, Panel, Select, Shell } from "../../components/pm/ui";
@@ -70,7 +71,7 @@ function QuickAdd({ site, onClose, onSaved }) {
         {err && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{err}</div>}
         {done && <div className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg p-3">{done}</div>}
         <Form fields={fields} cta="Add to pipeline" onSubmit={(v) => api("/api/tenders", { method: "POST", body: { ...v, source: site.id } })
-          .then((row) => { setErr(""); setDone(`Added "${row.title}" to the pipeline. You can add another, or close this window.`); onSaved(); })
+          .then((row) => { posthog.capture("tender_added", { method: "external_site" }); setErr(""); setDone(`Added "${row.title}" to the pipeline. You can add another, or close this window.`); onSaved(); })
           .catch((e) => { setDone(""); setErr(e.message); })} />
       </div>
     </div>
@@ -124,6 +125,7 @@ function UploadTender({ onClose, onSaved }) {
         if (photo) await sendFile(`/api/tenders/listed/${listed.id}/notice?name=${encodeURIComponent(photo.name)}`, photo.blob, { explain: true });
       }
       row = await api("/api/tenders", { method: "POST", body: { ...body, ...origin, status: "interested" } });
+      posthog.capture("tender_added", { method: "upload", file_count: files.length });
       if (photo && !(team && everyone)) await sendFile(`/api/tenders/${row.id}/documents?name=${encodeURIComponent(photo.name)}`, photo.blob, { explain: true });
       for (const f of files) await sendFile(`/api/tenders/${row.id}/documents?name=${encodeURIComponent(f.name)}`, f);
       onSaved(); setDone(`Added "${row.title}" to your Pipeline${team && everyone ? " and listed it for every company under Find tenders" : ""}${files.length ? `; the AI is reading ${files.length === 1 ? "the file" : "the files"}. Open Bid in the Pipeline to see the checklist` : ""}. You can add another, or close this window.`);
@@ -244,6 +246,7 @@ function Search({ canWrite, onSaved }) {
       const { pipeline_id, pipeline_status, ...notice } = t;
       // Saving shows interest: the AI starts reading the notice at once, and its findings open here (closing date, security, how and where to get the documents).
       const row = await api("/api/tenders", { method: "POST", body: { ...notice, status: "interested" } });
+      posthog.capture("tender_added", { method: "search" });
       setRes((r) => ({ ...r, items: r.items.map((x) => (x.external_id === t.external_id ? { ...x, pipeline_id: row.id, pipeline_status: row.status } : x)) }));
       onSaved(); setBidOf(row);
     } catch (e) { setErr(e.message); }
@@ -428,7 +431,7 @@ function Pipeline({ canWrite, canAssign, refreshKey, bump, openBidId }) {
       <Totals refreshKey={refreshKey} />
       <p className="text-xs text-gray-500">Mark a tender <b>interested</b> and the AI reads its notice and bid documents and fills in the checklist. Open <b>Bid</b> on a tender to see it, or to upload documents you bought or collected.</p>
       {canWrite && <div><Btn onClick={() => setOpen(!open)}>{open ? "Close form" : "Add manually"}</Btn></div>}
-      {open && canWrite && <Form fields={fields} cta="Add to pipeline" onSubmit={(v) => run(api("/api/tenders", { method: "POST", body: { ...v, source: "manual" } }))} />}
+      {open && canWrite && <Form fields={fields} cta="Add to pipeline" onSubmit={(v) => run(api("/api/tenders", { method: "POST", body: { ...v, source: "manual" } }).then((row) => { posthog.capture("tender_added", { method: "manual" }); return row; }))} />}
       <DataTable rows={[...(data || [])].sort((a, b) => String(a.deadline || "9999").localeCompare(String(b.deadline || "9999")))} columns={columns}
         searchKeys={["title", "buyer", "country", "notes"]} exportName="tenders" empty="No tenders in the pipeline yet. Search above and save the ones you want to chase."
         actions={canAssign ? (r) => <button className="text-xs font-medium text-green-700 hover:underline" onClick={() => setAssigning(r)}>Assign task</button> : undefined}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import posthog from "posthog-js";
 import { Btn, Field, Select } from "./ui";
 import { api, money, sendFile, today, uploadFile } from "../../lib/pm";
 import { shrinkPhoto } from "../../lib/siteQueue";
@@ -37,6 +38,7 @@ export default function ReceiptReader({ projects, projectId, onSaved }) {
     setBusy("saving");
     try {
       const row = await api("/api/costs", { method: "POST", body: { project: draft.project, item: draft.item, amount: Number(draft.amount), category: draft.category, supplier: draft.supplier || undefined, date: draft.date || undefined } });
+      posthog.capture("cost_recorded", { source: "receipt", category: draft.category });
       onSaved?.(row);
       try { await uploadFile(draft.project, file, "Invoices", `Receipt: ${draft.item} (${Number(draft.amount).toLocaleString()})`); }
       catch (x) { setErr(`The cost was saved, but the receipt photo could not be kept (${x.message}). Add it under Documents.`); setBusy(""); setDraft(null); return; }

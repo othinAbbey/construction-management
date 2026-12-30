@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import posthog from "posthog-js";
 import { api } from "../lib/pm";
 
 export default function Contact() {
@@ -25,6 +26,7 @@ export default function Contact() {
     setStatus({ kind: "", text: "" });
     try {
       await api("/api/contact", { method: "POST", auth: false, body: form });
+      posthog.capture("contact_form_submitted");
       setStatus({ kind: "ok", text: "Thank you. Your message has been received and we will reply soon." });
       setForm({ name: "", email: "", phone: "", message: "", website: "" });
     } catch (err) {

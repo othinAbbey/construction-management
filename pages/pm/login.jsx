@@ -1,4 +1,5 @@
 import Link from "next/link";
+import posthog from "posthog-js";
 import { useEffect, useState } from "react";
 import PasswordField from "../../components/pm/PasswordField";
 import { api, startSession } from "../../lib/pm";
@@ -18,6 +19,7 @@ export default function Login() {
     try {
       const r = await api(isNew ? "/api/auth/register" : "/api/auth/login", { method: "POST", auth: false, body: f });
       startSession(r);
+      posthog.capture(isNew ? "user_signed_up" : "user_logged_in");
       if (r.deletion_cancelled) { try { sessionStorage.setItem("bs_flash", "Welcome back. Your account deletion has been cancelled."); } catch { /* fine */ } }
       const next = new URLSearchParams(window.location.search).get("next");
       window.location.href = safeNext(next);

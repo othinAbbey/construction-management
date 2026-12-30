@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import posthog from "posthog-js";
 import { Btn, Empty, Field, Select, Shell } from "../../components/pm/ui";
 import { Logo } from "../../components/Brand";
 import { api, can, getUser, money, useApi } from "../../lib/pm";
@@ -84,6 +85,7 @@ function ListingForm({ kind, listing, trades, locations, onClose, onSaved }) {
     body.feature_social = v.feature_social === true || v.feature_social === 1;
     try {
       const saved = listing ? await api(`/api/market/listings/${listing.id}`, { method: "PATCH", body }) : await api("/api/market/listings", { method: "POST", body: { ...body, kind } });
+      if (!listing) posthog.capture("market_listing_published", { kind, trade: body.trade, feature_social: body.feature_social });
       onSaved(saved);
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   }
@@ -141,7 +143,11 @@ function RespondForm({ listing, existing, onClose, onSaved }) {
   const set = (k) => (x) => setV((p) => ({ ...p, [k]: x }));
   async function send(e) {
     e.preventDefault(); setErr(""); setBusy(true);
-    try { onSaved(await api(`/api/market/listings/${listing.id}/responses`, { method: "POST", body: { ...v, price: v.price === "" ? null : v.price } })); }
+    try {
+      const saved = await api(`/api/market/listings/${listing.id}/responses`, { method: "POST", body: { ...v, price: v.price === "" ? null : v.price } });
+      posthog.capture("market_response_sent", { kind: listing.kind, is_update: !!existing, has_price: v.price !== "" });
+      onSaved(saved);
+    }
     catch (x) { setErr(x.message); } finally { setBusy(false); }
   }
   return (

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import posthog from "posthog-js";
 import { Btn, Del, Empty, Panel, Select, Table } from "./ui";
 import { api, can, downloadFile, getUser, size, uploadFile, useApi, when } from "../../lib/pm";
 
@@ -21,7 +22,7 @@ export default function FilesPanel({ project }) {
     const list = [...(input.current?.files || [])];
     if (!list.length) return setErr("Choose a file first.");
     setBusy(true); setErr("");
-    try { for (const f of list) await uploadFile(project, f, category, note); input.current.value = ""; setNote(""); await files.reload(); }
+    try { for (const f of list) { await uploadFile(project, f, category, note); posthog.capture("file_uploaded", { category, size_bytes: f.size }); } input.current.value = ""; setNote(""); await files.reload(); }
     catch (x) { setErr(x.message); } finally { setBusy(false); }
   }
 
