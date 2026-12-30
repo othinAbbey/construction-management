@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import posthog from "posthog-js";
 import { Shell, Btn, Del, Field, Form, Panel, Select, Table } from "../../components/pm/ui";
 import { api, can, getUser, setUser, startSession, useApi, when } from "../../lib/pm";
 import YourData from "../../components/pm/YourData";
@@ -141,7 +142,7 @@ export default function Team() {
             </div>
           )}
           <Panel title="Create an account">
-            <Form cta="Create account" onSubmit={(v) => run(async () => { await api("/api/users", { method: "POST", body: v }); await users.reload(); await roles.reload(); }, `Account created for ${v.email}. Give them the password you chose; they can change it after signing in.`)} fields={[
+            <Form cta="Create account" onSubmit={(v) => run(async () => { await api("/api/users", { method: "POST", body: v }); posthog.capture("team_member_created", { role: v.role }); await users.reload(); await roles.reload(); }, `Account created for ${v.email}. Give them the password you chose; they can change it after signing in.`)} fields={[
               { k: "name", label: "Name" }, { k: "email", label: "Email", type: "email", req: true },
               { k: "password", label: "Temporary password (8+)", type: "password", req: true, generate: true },
               { k: "role", label: "Role", def: "user", req: true, options: roleOptions },

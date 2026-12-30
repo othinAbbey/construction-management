@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import posthog from "posthog-js";
 import { api, can } from "../../lib/pm";
 
 const KEY = "bs_assistant_chat";
@@ -51,7 +52,8 @@ export function ActionCard({ a, onDone }) {
     setState("busy"); setMsg("");
     try {
       const r = await api(`/api/assistant/actions/${a.id}/${verb}`, { method: "POST" });
-      const s = verb === "confirm" ? "done" : "cancelled"; setState(s); onDone(a.id, s, r.link);
+      const s = verb === "confirm" ? "done" : "cancelled"; setState(s);
+      if (verb === "confirm") posthog.capture("assistant_action_confirmed"); onDone(a.id, s, r.link);
     } catch (e) { setState("pending"); setMsg(e.message); }
   };
   return (
@@ -155,6 +157,7 @@ export default function Assistant({ user }) {
     setMsgs(next); setText(""); setBusy(true); setErr("");
     try {
       const r = await api("/api/assistant/chat", { method: "POST", body: { messages: next.map(({ role, content }) => ({ role, content })) }, timeout: 120000 });
+      posthog.capture("assistant_message_sent", { message_count: next.length, proposed_actions: r.actions?.length || 0 });
       setMsgs([...next, { role: "assistant", content: r.reply, actions: r.actions }]);
       setStatus((s) => (s ? { ...s, usage: r.usage } : s));
     } catch (e) { setErr(e.message); } finally { setBusy(false); }

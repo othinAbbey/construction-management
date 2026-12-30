@@ -1,4 +1,5 @@
 import { useState } from "react";
+import posthog from "posthog-js";
 import { Btn, Field, Panel } from "./ui";
 import { api, downloadFile, signOut, when } from "../../lib/pm";
 import { useLegal } from "../../lib/legal";
@@ -20,6 +21,7 @@ export default function YourData({ me }) {
     e.preventDefault(); setBusy("del"); setErr("");
     try {
       const r = await api("/api/me/delete", { method: "POST", body: { password: pw, confirm: confirmWord } });
+      posthog.capture("account_deletion_requested");
       try { sessionStorage.setItem("bs_flash", `Your account is scheduled for deletion on ${r.delete_on.slice(0, 10)}. Sign in again before then to cancel.`); } catch { /* fine */ }
       signOut();
     } catch (x) { setErr(x.message); setBusy(""); }

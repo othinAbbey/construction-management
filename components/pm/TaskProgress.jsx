@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import posthog from "posthog-js";
 import { api, downloadFile, sendFile, size, when } from "../../lib/pm";
 import { Bar, Btn, Select } from "./ui";
 import { safeHref } from "../../lib/safe";
@@ -143,6 +144,7 @@ function GetDocuments({ bid, setErr }) {
   const startDraft = () => run(async () => { const d = await api(`/api/tenders/${tenderId}/doc-request/draft`, { method: "POST", body: { paid: s.paid === true } }); setDraft(d); });
   const send = () => run(async () => {
     await api(`/api/tenders/${tenderId}/doc-request/send`, { method: "POST", body: { to: draft.to, cc: draft.cc, subject: draft.subject, body: draft.body, paid: draft.paid } });
+    posthog.capture("tender_document_request_sent", { paid: draft.paid === true });
     setDraft(null); await load();
   });
   const uploadProof = () => { const f = proof.current?.files?.[0]; if (!f) return setErr("Choose the receipt or proof of payment first."); run(async () => { await sendFile(`/api/tenders/${tenderId}/doc-request/proof?name=${encodeURIComponent(f.name)}`, f, { explain: true }); proof.current.value = ""; await load(); }); };

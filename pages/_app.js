@@ -1,11 +1,26 @@
 import "@/styles/globals.css";
 import Head from "next/head";
+import { useRouter } from "next/router";
+import PostHogErrorBoundary from "../components/PostHogErrorBoundary";
 import SiteNav from "../components/SiteNav";
 import SiteFooter from "../components/SiteFooter";
 import CookieNotice from "../components/CookieNotice";
-import { PRODUCT } from "../lib/pm";
+import { PRODUCT, getUser } from "../lib/pm";
+import { initPostHog } from "../lib/posthog";
 
-export default function App({ Component, pageProps }) {
+// Runs once in the browser, before any page effects. Does nothing until analytics has been allowed.
+initPostHog(getUser());
+
+export default function App(props) {
+  const { asPath } = useRouter();
+  return (
+    <PostHogErrorBoundary resetKey={asPath}>
+      <Layout {...props} />
+    </PostHogErrorBoundary>
+  );
+}
+
+function Layout({ Component, pageProps }) {
   return (
     <div className="flex flex-col min-h-screen overflow-x-hidden bg-gray-50 text-gray-800">
       <Head>

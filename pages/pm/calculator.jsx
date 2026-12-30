@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import posthog from "posthog-js";
 import { Shell, Btn, Empty, Field, Panel, Select, Table } from "../../components/pm/ui";
 import LocationPick from "../../components/pm/LocationPick";
 import { api, can, getUser, money, today, useApi } from "../../lib/pm";
@@ -28,6 +29,7 @@ export default function Calculator() {
       const body = { structure: f.structure, mix: f.mix || undefined, wastage: Number(f.wastage || 0) / 100, location_id: f.location_id || undefined, block: def?.needs_block ? f.block : undefined };
       for (const k of def.inputs) body[k] = f[k];
       setRes(await api("/api/quantities", { method: "POST", body }));
+      posthog.capture("quantities_calculated", { structure: f.structure });
     } catch (x) { setRes(null); setErr(x.message); }
   }
 
@@ -35,7 +37,10 @@ export default function Calculator() {
     setErr(""); setOk("");
     try {
       const lines = res.items.filter((i) => i.total);
-      for (const i of lines) await api("/api/costs", { method: "POST", body: { project, category: "Materials", item: `${res.structure}: ${i.label}`, amount: i.total, date: today(), supplier: i.supplier || "" } });
+      for (const i of lines) {
+        await api("/api/costs", { method: "POST", body: { project, category: "Materials", item: `${res.structure}: ${i.label}`, amount: i.total, date: today(), supplier: i.supplier || "" } });
+        posthog.capture("cost_recorded", { source: "calculator", category: "Materials" });
+      }
       setOk(`${lines.length} cost line${lines.length === 1 ? "" : "s"} added to the project budget.`);
     } catch (x) { setErr(x.message); }
   }
