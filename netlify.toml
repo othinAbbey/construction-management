@@ -7,3 +7,9 @@
   for = "/_next/static/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# The server function that answers pages that are not pre-built (for example an address that does not exist) was being deployed
+# WITHOUT the styled-jsx package that Next.js loads at start-up, and crashed with "Cannot find module 'styled-jsx/style'".
+# Ship it with the function so that unknown addresses show our "Page not found" page instead.
+[functions]
+  included_files = ["node_modules/styled-jsx/**"]
