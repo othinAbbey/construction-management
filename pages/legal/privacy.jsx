@@ -111,7 +111,7 @@ export default function Privacy() {
       <P>When we change this policy we will update the version and date above. For important changes we will ask you to read and accept it again before you carry on.</P>
 
       <H id="contact">12. Contact and complaints</H>
-      <P>{name}, {address}. Email: {email}. Please tell us first so that we can try to put things right.</P>
+      <P>{name}, {address}, {c.country}. Email: {email}. Please tell us first so that we can try to put things right.</P>
     </LegalPage>
   );
 }

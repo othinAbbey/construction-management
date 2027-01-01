@@ -25,7 +25,12 @@ export default function SiteFooter() {
           <div><Link href="/pm/calculator" className="inline-block py-2 hover:text-yellow-400">Quantity calculator</Link></div>
         </div>
         <div className="text-sm space-y-2">
-          <div className="text-white font-semibold">Legal</div>
+          <div className="text-white font-semibold">Company</div>
+          <div><Link href="/about" className="inline-block py-2 hover:text-yellow-400">About Buildsuite360</Link></div>
+          <div><Link href="/company" className="inline-block py-2 hover:text-yellow-400">C &amp; A Contractors Limited</Link></div>
+          <div><Link href="/services" className="inline-block py-2 hover:text-yellow-400">Construction services</Link></div>
+          <div><Link href="/gallery" className="inline-block py-2 hover:text-yellow-400">Project gallery</Link></div>
+          <div className="text-white font-semibold pt-2">Legal</div>
           <div><Link href="/legal/terms" className="inline-block py-2 hover:text-yellow-400">Terms of Service</Link></div>
           <div><Link href="/legal/privacy" className="inline-block py-2 hover:text-yellow-400">Privacy Policy</Link></div>
           <div><Link href="/legal/cookies" className="inline-block py-2 hover:text-yellow-400">Cookie Policy</Link></div>

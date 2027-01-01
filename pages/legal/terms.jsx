@@ -72,7 +72,7 @@ export default function Terms() {
       <P>These Terms are governed by the laws of {c.country}, and the courts of {c.country} can decide disputes, without affecting any rights you have under the mandatory laws where you live. We would like the chance to resolve a problem with you first: please contact us.</P>
 
       <H id="contact">14. Contact</H>
-      <P>{name}, {address}. Email: {email}.</P>
+      <P>{name}, {address}, {c.country}. Email: {email}.</P>
     </LegalPage>
   );
 }

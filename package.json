@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "prebuild": "node scripts/seo.js",
+    "indexnow": "node scripts/indexnow.js",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
