@@ -33,6 +33,10 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="max-w-7xl mx-auto px-4 pt-10">
+        <p className="rounded-xl border bg-white p-4 text-gray-700">Looking for tenders? <Link href="/tenders-in-uganda" className="underline font-semibold">Uganda</Link>, <Link href="/tenders-in-kenya" className="underline font-semibold">Kenya</Link>, <Link href="/tenders-in-tanzania" className="underline font-semibold">Tanzania</Link> or <Link href="/tenders-today" className="underline font-semibold">tenders today</Link>.</p>
+      </section>
+
       <section className="max-w-7xl mx-auto px-4 py-16">
         <h2 className="text-3xl font-bold text-gray-900">What's inside</h2>
         <p className="mt-2 text-gray-600 max-w-2xl">Every tool in one place and one login, branded with your company's name and logo.</p>

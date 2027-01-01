@@ -13,6 +13,10 @@ export default function SiteFooter() {
         <div className="text-sm space-y-2">
           <div className="text-white font-semibold">Tools</div>
           <div><Link href="/features" className="inline-block py-2 hover:text-yellow-400">All features</Link></div>
+          <div><Link href="/tenders-in-uganda" className="inline-block py-2 hover:text-yellow-400">Tenders in Uganda</Link></div>
+          <div><Link href="/tenders-in-kenya" className="inline-block py-2 hover:text-yellow-400">Tenders in Kenya</Link></div>
+          <div><Link href="/tenders-in-tanzania" className="inline-block py-2 hover:text-yellow-400">Tenders in Tanzania</Link></div>
+          <div><Link href="/tenders-today" className="inline-block py-2 hover:text-yellow-400">Tenders today</Link></div>
           <div><Link href="/tour" className="inline-block py-2 hover:text-yellow-400">Take a tour</Link></div>
           <div><Link href="/pm/boq" className="inline-block py-2 hover:text-yellow-400">BOQ extraction</Link></div>
           <div><Link href="/pm" className="inline-block py-2 hover:text-yellow-400">Project manager</Link></div>

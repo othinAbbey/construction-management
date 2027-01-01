@@ -1,0 +1,62 @@
+[
+  { "slug": "tenders-in-uganda", "country": "Uganda", "title": "Tenders in Uganda: where to find them and how to bid | Buildsuite360", "description": "Where Uganda's government, donor and NGO tenders are published, what a notice usually asks for, and how to track and bid for construction tenders.",
+    "h1": "Tenders in Uganda: where to find them and how to bid",
+    "intro": "Construction and supply tenders in Uganda are published by government bodies, district local governments, agencies, donors and NGOs. This guide shows where to look, what a notice usually asks for, and how Buildsuite360 helps you keep track of what you are bidding for.",
+    "portals": [
+      { "name": "Uganda eGP portal (PPDA)", "url": "https://egpuganda.go.ug", "note": "The government's electronic procurement portal, run by the Public Procurement and Disposal of Public Assets Authority. Suppliers register on it, and public bodies run procurement through it." },
+      { "name": "Ministry of Finance procurement notices", "url": "https://www.finance.go.ug/media-center/procurement", "note": "Procurement notices from the Ministry of Finance." },
+      { "name": "World Bank procurement notices", "url": "https://projects.worldbank.org/en/projects-operations/procurement", "note": "Tenders for World Bank financed projects in Uganda." },
+      { "name": "United Nations Global Marketplace (UNGM)", "url": "https://www.ungm.org", "note": "Notices from United Nations agencies working in Uganda." }
+    ],
+    "sections": [
+      { "h": "Where Uganda's tenders are published", "p": ["There is no single list. Government procurement moves onto the eGP portal, donor-funded projects publish on their donor's own procurement pages, and many districts and agencies still advertise in national newspapers and on their own notice boards."], "list": ["Government and agency tenders: the eGP portal, and the notice boards and websites of the procuring entity.", "Donor-funded tenders: the World Bank, UNDP, the African Development Bank and other funders publish their own notices.", "NGO and United Nations tenders: each organisation's procurement page, and UNGM.", "Newspaper adverts: check the notice date, because the closing date is often short."] },
+      { "h": "What a construction tender usually asks for", "p": ["Every notice is different, so read the bid documents. Notices for works commonly ask for the items below, and a missing document is the most common reason a bid is rejected."], "list": ["Proof that the company is registered and a valid tax clearance certificate.", "Audited accounts for recent years and evidence of financial capacity.", "Evidence of similar works completed, with completion certificates.", "A bid security, often a percentage of the bid price, or a bid securing declaration.", "A site visit or pre-bid meeting, sometimes mandatory.", "The way to get the bid documents: a free download, a request by email, or a payment at a bank or office."] },
+      { "h": "Before you decide to bid", "p": ["Check three things first: the closing date, how and when you can get the bid documents, and what it will cost just to submit, including the document fee, bid security and any site visit. Bidding for every tender is expensive, so pick the ones you can win and complete."] }
+    ],
+    "help": "In Buildsuite360 you can search tender notices for Uganda, including donor-funded notices and tenders added by our team, and save the good ones to a pipeline. The AI reads the notice into a requirements checklist, works out the cost of the bid, and shows how ready your company documents are." },
+  { "slug": "tenders-in-kenya", "country": "Kenya", "title": "Tenders in Kenya: where to find them and how to bid | Buildsuite360", "description": "Where Kenya's public tenders are published, including the PPRA's Public Procurement Information Portal, and how to check and bid for construction tenders.",
+    "h1": "Tenders in Kenya: where to find them and how to bid",
+    "intro": "Kenya's public bodies advertise tenders on a national portal and on their own websites, and donors publish notices for the projects they fund. This guide shows where to look and how to keep track of the tenders you are bidding for.",
+    "portals": [
+      { "name": "Public Procurement Information Portal (PPIP)", "url": "https://tenders.go.ke", "note": "The national portal, run by the Public Procurement Regulatory Authority. Many notices say the bid documents can be downloaded from it free of charge." },
+      { "name": "Public Procurement Regulatory Authority (PPRA)", "url": "https://www.ppra.go.ke", "note": "The regulator. Use its site for the rules and guidance." },
+      { "name": "World Bank procurement notices", "url": "https://projects.worldbank.org/en/projects-operations/procurement", "note": "Tenders for World Bank financed projects in Kenya." },
+      { "name": "United Nations Global Marketplace (UNGM)", "url": "https://www.ungm.org", "note": "Notices from United Nations agencies working in Kenya." }
+    ],
+    "sections": [
+      { "h": "Where Kenya's tenders are published", "list": ["Ministries, state corporations and county governments: the national portal and the procuring entity's own website and notice board.", "Agencies such as the revenue authority and the trade agency publish notices and the tender documents on their own sites.", "Donor-funded tenders: each funder publishes its own notices.", "Newspaper adverts, where the closing date can be close."] },
+      { "h": "What a construction tender usually asks for", "p": ["Read the bid documents for the exact list. Works tenders commonly ask for:"], "list": ["Company registration and a valid tax compliance certificate.", "Financial statements and proof of financial capacity.", "Evidence of similar works completed.", "A bid security or a declaration, and the forms the tender document sets out.", "A site visit or pre-bid meeting, sometimes mandatory."] },
+      { "h": "Before you decide to bid", "p": ["Confirm the closing date, how to get the documents, and the total cost of bidding. A missing form or a late submission is enough to lose a bid you could have won."] }
+    ],
+    "help": "In Buildsuite360 you can filter tender searches by Kenya. The search currently covers donor-funded notices and tenders added by our team, so also check Kenya's national portal directly. Save tenders to your pipeline and let the AI turn a notice into a checklist and a bid cost." },
+  { "slug": "tenders-in-tanzania", "country": "Tanzania", "title": "Tenders in Tanzania: where to find them and how to bid | Buildsuite360", "description": "Where Tanzania's public tenders are published, including the NeST e-procurement system, and how to check and bid for construction tenders.",
+    "h1": "Tenders in Tanzania: where to find them and how to bid",
+    "intro": "Tanzania runs public procurement through a national e-procurement system, and donors publish notices for the projects they fund. This guide shows where to look and how to keep track of the tenders you are bidding for.",
+    "portals": [
+      { "name": "NeST, the National e-Procurement System of Tanzania", "url": "https://nest.go.tz", "note": "The government's electronic system for registration, tendering and contract management. Its regulator, the Public Procurement Regulatory Authority, says tenders have been issued through it since July 2023." },
+      { "name": "Public Procurement Regulatory Authority (PPRA)", "url": "https://www.ppra.go.tz", "note": "The regulator. Use its site for guidance and for the Tanzania Procurement Journal." },
+      { "name": "World Bank procurement notices", "url": "https://projects.worldbank.org/en/projects-operations/procurement", "note": "Tenders for World Bank financed projects in Tanzania." },
+      { "name": "United Nations Global Marketplace (UNGM)", "url": "https://www.ungm.org", "note": "Notices from United Nations agencies working in Tanzania." }
+    ],
+    "sections": [
+      { "h": "Where Tanzania's tenders are published", "list": ["Public bodies: the NeST system, where suppliers register and bid.", "Donor-funded tenders: each funder publishes its own notices.", "Newspaper adverts and the procuring entity's own notices."] },
+      { "h": "What a construction tender usually asks for", "p": ["The bid documents set the exact list. Works tenders commonly ask for:"], "list": ["Company registration and valid tax documents.", "Financial statements and proof of financial capacity.", "Evidence of similar works completed.", "A bid security or a declaration.", "A site visit or pre-bid meeting, sometimes mandatory."] },
+      { "h": "Before you decide to bid", "p": ["Register early where the system needs it, then confirm the closing date, how to get the documents and what it costs just to submit. Rules and systems change, so confirm them on the official site."] }
+    ],
+    "help": "In Buildsuite360 you can filter tender searches by Tanzania. The search currently covers donor-funded notices and tenders added by our team, so also check the national system directly. Save tenders to your pipeline and let the AI turn a notice into a checklist and a bid cost." },
+  { "slug": "tenders-today", "country": "", "title": "Tenders today in Uganda, Kenya and Tanzania: where to check | Buildsuite360", "description": "A daily routine for finding new tenders in Uganda, Kenya and Tanzania: official portals, donor notices and newspapers, and how to act on a tender quickly.",
+    "h1": "Tenders today: where to check for new tenders in Uganda, Kenya and Tanzania",
+    "intro": "New tenders appear every day, and many close within weeks. A short routine each morning stops you finding a good tender when it is already too late to bid. This page lists where to look and what to check first.",
+    "portals": [
+      { "name": "Uganda: eGP portal", "url": "https://egpuganda.go.ug", "note": "Government tenders in Uganda." },
+      { "name": "Kenya: Public Procurement Information Portal", "url": "https://tenders.go.ke", "note": "Public tenders in Kenya." },
+      { "name": "Tanzania: NeST", "url": "https://nest.go.tz", "note": "Public tenders in Tanzania." },
+      { "name": "World Bank procurement notices", "url": "https://projects.worldbank.org/en/projects-operations/procurement", "note": "Donor-funded tenders across the region." }
+    ],
+    "sections": [
+      { "h": "A five-minute morning routine", "list": ["Check the national portal for each country you work in.", "Check donor notices for projects in your region.", "Scan the newspaper adverts, and note the closing date.", "For each promising tender, write down the closing date, how to get the documents and the bid security.", "Decide quickly whether to bid, and who on your team will own it."] },
+      { "h": "What to check first", "p": ["Start with the closing date and how you get the bid documents. Some are free to download, some are sent on an email request, and some must be bought and the receipt shown. That decides whether you can realistically prepare a good bid in time."] },
+      { "h": "Where Buildsuite360 fits", "p": ["Search notices in one place, newest first, filtered by country. Add a tender to your pipeline, and the AI reads the notice into a checklist with the closing date, fee, bid security and site visit. Your team can then see who owns each requirement."] }
+    ],
+    "help": "Tender search in Buildsuite360 is included in your company workspace. Create an account to search, save searches for your team and track every bid." }
+]

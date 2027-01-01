@@ -30,6 +30,9 @@ export default function Features() {
           </section>
         ))}
       </div>
+      <div className="max-w-6xl mx-auto px-4 pb-12 text-gray-700">
+        <p className="rounded-xl border bg-white p-5">Looking for tenders? <Link href="/tenders-in-uganda" className="underline font-semibold">Uganda</Link>, <Link href="/tenders-in-kenya" className="underline font-semibold">Kenya</Link>, <Link href="/tenders-in-tanzania" className="underline font-semibold">Tanzania</Link> or <Link href="/tenders-today" className="underline font-semibold">tenders today</Link>.</p>
+      </div>
       <div className="bg-black text-white py-14 text-center px-4">
         <h2 className="text-3xl font-bold text-yellow-400">Try it on your next tender</h2>
         <div className="mt-6 flex flex-wrap justify-center gap-3">

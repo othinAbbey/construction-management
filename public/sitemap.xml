@@ -28,4 +28,8 @@
   <url><loc>https://buildsuite360.org/features/subcontracts-marketplace</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://buildsuite360.org/features/teams-and-security</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://buildsuite360.org/features/ai-assistant</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://buildsuite360.org/tenders-in-uganda</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://buildsuite360.org/tenders-in-kenya</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://buildsuite360.org/tenders-in-tanzania</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://buildsuite360.org/tenders-today</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
 </urlset>
